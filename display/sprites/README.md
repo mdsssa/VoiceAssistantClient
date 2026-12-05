@@ -10,7 +10,7 @@ display/sprites/
     1.png
     2.png
     3.png
-    meta.json        # {"fps": 4.0, "accent": true}
+    meta.json        # {"fps": 4.0}
   listening_animation/
     1.png
     2.png
@@ -40,12 +40,12 @@ Known states: `idle`, `listening`, `thinking`, `speaking`, `error`, `timer`,
 - A folder without valid PNGs is ignored; a broken file is skipped, the rest of
   the folder still plays.
 
-## Accent masks
+## Colors
 
-The shipped folders use `{"accent": true}`: frames are grayscale masks and are
-tinted with `DISPLAY_ACCENT` at runtime, so the accent color picker still works.
-For colored art leave the flag out (or set it to `false`) and frames are shown
-as drawn.
+Frames are shown exactly as drawn. The shipped set was exported from `scenes.py`
+with the default cyan accent baked in, so changing `DISPLAY_ACCENT` affects only
+the built-in scenes, not these folders. Regenerate them if you want a different
+default color, or just draw your own frames in whatever color you like.
 
 ## Fallback
 
@@ -75,8 +75,8 @@ curl http://127.0.0.1:8090/api/sprites
 curl -X POST http://127.0.0.1:8090/api/sprites/reload   # force a rescan
 ```
 
-`/api/sprites` returns every loaded animation with its frame count, fps, accent
-mode, and directory, which makes a typo in the folder name easy to spot.
+`/api/sprites` returns every loaded animation with its frame count, fps, and
+directory, which makes a typo in the folder name easy to spot.
 
 ## Drawing frames
 

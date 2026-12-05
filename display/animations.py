@@ -17,10 +17,9 @@ Folder name -> state: the name is lowercased, ``_animation`` / ``_anim`` /
 ``idle``. Unknown names are loaded but never used.
 
 Frames are sorted naturally (1, 2, 10), played at ``fps`` from an optional
-``meta.json`` (``{"fps": 12}``), then loop. Set ``{"accent": true}`` for
-single-color art: frames are then read as grayscale masks and tinted with the
-current accent color, so changing ``DISPLAY_ACCENT`` still works. Images of other
-sizes are scaled to 16x16 with nearest-neighbour. PNG only, Pillow required.
+``meta.json`` (``{"fps": 12}``), then loop. Frames are shown exactly as drawn;
+the accent color only affects the built-in scenes. Images of other sizes are
+scaled to 16x16 with nearest-neighbour. PNG only, Pillow required.
 
 The library reloads automatically when a folder or file changes; it can also be
 reloaded through ``POST /api/sprites/reload``. The built-in animations in this
@@ -37,7 +36,6 @@ FRAME_W = 16
 FRAME_H = 16
 FRAME_BYTES = FRAME_W * FRAME_H * 3
 DEFAULT_FPS = 8.0
-DEFAULT_ACCENT = (0, 200, 255)
 SUFFIXES = ("_animation", "-animation", "_anim", "-anim", "_loop", "-loop")
 IMAGE_SUFFIXES = {".png"}
 
@@ -85,46 +83,22 @@ def _scale(frame: bytes, brightness: int) -> bytes:
     return bytes(out)
 
 
-def _tint(mask: bytes, accent: tuple[int, int, int], brightness: int) -> bytes:
-    """Turn an 8-bit mask into accent-colored RGB."""
-    brightness = max(0, min(255, int(brightness)))
-    r, g, b = (max(0, min(255, int(c))) for c in accent)
-    out = bytearray(FRAME_BYTES)
-    for i, value in enumerate(mask):
-        if not value:
-            continue
-        scaled = value * brightness // 255
-        out[i * 3] = r * scaled // 255
-        out[i * 3 + 1] = g * scaled // 255
-        out[i * 3 + 2] = b * scaled // 255
-    return bytes(out)
-
-
 class SpriteAnimation:
-    def __init__(
-        self, name: str, frames: list[bytes], fps: float, directory: Path, tint: bool = False
-    ) -> None:
+    def __init__(self, name: str, frames: list[bytes], fps: float, directory: Path) -> None:
         self.name = name
         self.frames = frames
         self.fps = max(0.5, float(fps))
         self.directory = directory
-        self.tint = tint
 
-    def frame(
-        self, t: float, brightness: int = 255, accent: tuple[int, int, int] = DEFAULT_ACCENT
-    ) -> bytes:
+    def frame(self, t: float, brightness: int = 255) -> bytes:
         index = int(max(0.0, t) * self.fps) % len(self.frames)
-        frame = self.frames[index]
-        if self.tint:
-            return _tint(frame, accent, brightness)
-        return _scale(frame, brightness)
+        return _scale(self.frames[index], brightness)
 
     def summary(self) -> dict:
         return {
             "frames": len(self.frames),
             "fps": round(self.fps, 2),
             "dir": str(self.directory),
-            "accent": self.tint,
         }
 
 
@@ -193,9 +167,9 @@ class SpriteLibrary:
             fps = float(data.get("fps", self.default_fps))
         except (TypeError, ValueError):
             fps = self.default_fps
-        return {"fps": max(0.5, min(60.0, fps)), "accent": bool(data.get("accent", False))}
+        return {"fps": max(0.5, min(60.0, fps))}
 
-    def _load(self, directory: Path, files: list[Path], tint: bool) -> list[bytes]:
+    def _load(self, directory: Path, files: list[Path]) -> list[bytes]:
         try:
             from PIL import Image
         except ImportError:
@@ -209,7 +183,7 @@ class SpriteLibrary:
             try:
                 image = Image.open(path)
                 image.load()
-                frames.append(self._to_mask(image) if tint else self._to_frame(image))
+                frames.append(self._to_frame(image))
             except Exception as e:  # a broken file must not kill the daemon
                 print(f"Sprites: skipping {path}: {e}")
         return frames
@@ -229,15 +203,6 @@ class SpriteLibrary:
         from PIL import Image
 
         image = cls._flatten(image)
-        if image.size != (FRAME_W, FRAME_H):
-            image = image.resize((FRAME_W, FRAME_H), Image.Resampling.NEAREST)
-        return image.tobytes()
-
-    @classmethod
-    def _to_mask(cls, image) -> bytes:
-        from PIL import Image
-
-        image = cls._flatten(image).convert("L")
         if image.size != (FRAME_W, FRAME_H):
             image = image.resize((FRAME_W, FRAME_H), Image.Resampling.NEAREST)
         return image.tobytes()
@@ -267,12 +232,10 @@ class SpriteLibrary:
                 print(f"Sprites: duplicate state '{key}' from {directory}, keeping the first")
                 continue
             meta = self._meta(directory)
-            frames = self._load(directory, files, meta["accent"])
+            frames = self._load(directory, files)
             if not frames:
                 continue
-            animations[key] = SpriteAnimation(
-                key, frames, meta["fps"], directory, tint=meta["accent"]
-            )
+            animations[key] = SpriteAnimation(key, frames, meta["fps"], directory)
 
         self._animations = animations
         if animations:
@@ -285,18 +248,12 @@ class SpriteLibrary:
 
     # -- lookup ---------------------------------------------------------
 
-    def frame(
-        self,
-        state: str,
-        t: float,
-        brightness: int = 255,
-        accent: tuple[int, int, int] = DEFAULT_ACCENT,
-    ) -> bytes | None:
+    def frame(self, state: str, t: float, brightness: int = 255) -> bytes | None:
         self.refresh()
         animation = self._animations.get((state or "").lower())
         if animation is None:
             return None
-        return animation.frame(t, brightness, accent)
+        return animation.frame(t, brightness)
 
     def has(self, state: str) -> bool:
         return (state or "").lower() in self._animations

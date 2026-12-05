@@ -152,16 +152,6 @@ def build(pattern: str, tick: int) -> bytes:
     return bytes(PATTERNS[pattern]())
 
 
-def _parse_color(value: str, default=(0, 200, 255)) -> tuple[int, int, int]:
-    value = (value or "").strip().lstrip("#")
-    if len(value) != 6:
-        return default
-    try:
-        return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
-    except ValueError:
-        return default
-
-
 def _print_ports(stream=sys.stdout) -> None:
     try:
         from serial.tools import list_ports
@@ -192,7 +182,6 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="sprites directory (default: display/sprites)",
     )
-    parser.add_argument("--accent", default="#00c8ff", help="accent color for accent-tinted animations")
     parser.add_argument("--list-animations", action="store_true", help="list loaded animations and exit")
     args = parser.parse_args(argv)
 
@@ -213,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
             states = library.states()
             print("animations:", ", ".join(states) if states else "none")
             for name, info in library.summary().items():
-                print(f"  {name}: {info['frames']} frames, {info['fps']} fps, accent={info['accent']}")
+                print(f"  {name}: {info['frames']} frames, {info['fps']} fps")
             return 0
         if not library.has(args.animation):
             loaded = ", ".join(library.states()) or "none"
@@ -259,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
         while True:
             elapsed = time.monotonic() - started
             if library is not None:
-                frame = library.frame(args.animation, elapsed, 255, _parse_color(args.accent))
+                frame = library.frame(args.animation, elapsed, 255)
             else:
                 tick = int(elapsed) if args.pattern in {"solid", "all"} else 0
                 frame = build(args.pattern, tick)

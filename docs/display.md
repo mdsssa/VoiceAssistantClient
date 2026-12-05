@@ -11,8 +11,9 @@ There are two transports:
 Both can be active at the same time. The browser preview shows the same frames
 regardless of the transport, so scenes can be designed without hardware.
 
-The look is monochrome by design: one configurable accent color on black. Set it
-with `DISPLAY_ACCENT` or the color picker in the preview.
+The built-in look is monochrome: one configurable accent color on black, set with
+`DISPLAY_ACCENT` or the color picker in the preview. Sprite folders are shown as
+drawn and keep their own colors.
 
 ## Architecture
 
@@ -42,7 +43,7 @@ display/sprites/
   idle_animation/
     1.png
     2.png
-    meta.json        # {"fps": 4.0, "accent": true}
+    meta.json        # {"fps": 4.0}
   listening_animation/
   thinking_animation/
   speaking_animation/
@@ -57,9 +58,9 @@ The folder name maps to a state after lowercasing and stripping `_animation`,
 16x16 with nearest-neighbour, and looped at 8 fps by default or the folder's
 `meta.json` value. Transparent PNGs are composited on black.
 
-The shipped folders use `"accent": true`: their frames are grayscale masks, so
-they are tinted with `DISPLAY_ACCENT` at runtime and the color picker keeps
-working. Colored art can omit the flag and is shown as-is.
+Frames are shown as drawn. The shipped folders are exported from `scenes.py`
+with the default accent baked in, so `DISPLAY_ACCENT` now only changes the
+built-in scenes (clock, countdown, fallbacks), not the folders.
 
 The folder is rescanned when files change, so new frames appear within a couple
 of seconds, and each animation restarts from its first frame when its state
@@ -199,13 +200,13 @@ python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
 | `gradient` | smooth red/green ramp -> no dead pixels or stuck channels |
 | `face` | the real idle scene -> accent color on hardware |
 | `solid` | red, green, blue, white, off once per second |
-| `--animation idle` | the actual PNG folder from `display/sprites/`, masks tinted with `--accent` |
+| `--animation idle` | the actual PNG folder from `display/sprites/`, shown as drawn |
 
 Play a sprite folder exactly as the daemon does, without Flask:
 
 ```bash
 python3 -m display.panel_test --port /dev/cu.usbserial-110 --animation idle --seconds 20
-python3 -m display.panel_test --animation listening --accent '#ff8800'
+python3 -m display.panel_test --animation listening
 python3 -m display.panel_test --list-animations
 ```
 
@@ -388,7 +389,7 @@ The preview API has no authentication. Run it on a trusted LAN, or bind it to
 ### Test patterns
 
 Test patterns intentionally use real RGB colors so you can check panel order,
-orientation, and dead LEDs. Normal sprites use only the selected accent color.
+orientation, and dead LEDs. Sprite folders keep their own colors.
 
 - `bars`: red, green, blue, white columns;
 - `checker`: every-other 2x2 block;

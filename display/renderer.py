@@ -209,10 +209,7 @@ class Renderer:
             if use_sprites:
                 try:
                     frame = self.sprites.frame(
-                        meta["state"],
-                        t - self._sprite_started,
-                        meta["brightness"],
-                        meta["accent"],
+                        meta["state"], t - self._sprite_started, meta["brightness"]
                     )
                 except Exception as e:  # a broken animation should not kill the panel
                     print(f"[display] sprite error: {e}")

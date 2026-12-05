@@ -216,8 +216,8 @@ displays it. Two transports are supported:
 - **WLED over Wi-Fi** using DDP (no custom firmware).
 
 The same frames are served by a browser preview, so the look can be tested without hardware. The
-sprites are monochrome: one accent color on black, configurable with `DISPLAY_ACCENT` or the
-color picker in the preview.
+built-in scene is monochrome: one accent color on black, configurable with `DISPLAY_ACCENT` or the
+color picker in the preview. Folder animations keep the colors they are drawn with.
 
 ![Display states](docs/display-preview.png)
 

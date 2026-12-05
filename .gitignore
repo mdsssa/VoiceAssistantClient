@@ -41,6 +41,9 @@ test_tts.wav
 # --- PlatformIO ---
 .pio/
 
+# --- generated Arduino sketch (firmware/esp32_usb_matrix/make_sketch.py) ---
+firmware/esp32_usb_matrix/arduino/
+
 # --- local utilities and drafts ---
 sort_downloads.py
 test.py

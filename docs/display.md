@@ -151,9 +151,12 @@ pio run -t upload
 
 Arduino IDE:
 
-1. Install **FastLED**.
-2. Create an ESP32 sketch and paste `firmware/esp32_usb_matrix/src/main.cpp`.
-3. Set the board and port, then upload.
+1. Install **FastLED** (Tools -> Manage Libraries).
+2. Generate a sketch and open it: `python3 firmware/esp32_usb_matrix/make_sketch.py`,
+   then `firmware/esp32_usb_matrix/arduino/kera_matrix/kera_matrix.ino`.
+3. Board **ESP32 Dev Module**, the USB port, Upload. If 921600 fails, set
+   Upload Speed to 115200.
+4. Close the Serial Monitor before sending frames - it holds the port.
 
 The panel settings live in one config block at the top of `src/main.cpp` and can be
 overridden with `-D` build flags instead of editing the file:
@@ -198,6 +201,38 @@ python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
 | `solid` | red, green, blue, white, off once per second |
 
 `--dry-run` builds and checks the packets without opening a port.
+
+### Local bring-up on a Mac
+
+1. Connect the ESP32 and find its port:
+
+   ```bash
+   ls /dev/cu.*
+   # CP2102: /dev/cu.usbserial-0001     CH340: /dev/cu.wchusbserial1420
+   ```
+
+2. Send patterns straight to the panel:
+
+   ```bash
+   python3 -m display.panel_test --port /dev/cu.usbserial-0001 --pattern corners
+   python3 -m display.panel_test --port /dev/cu.usbserial-0001 --pattern all --seconds 20
+   ```
+
+   `pyserial` is needed (`python3 -m pip install pyserial`). Patterns other than
+   `face` do not need Pillow.
+
+3. Run the preview daemon locally:
+
+   ```bash
+   SERIAL_PORT=/dev/cu.usbserial-0001 python3 -m display.server
+   # http://127.0.0.1:8090
+   ```
+
+   The daemon needs Flask and pyserial; inside the project venv:
+   `./venv/bin/pip install pyserial` (Flask is already there).
+
+Only one program can hold the serial port, so close the Arduino Serial Monitor
+before these commands.
 
 ### Run the display daemon
 

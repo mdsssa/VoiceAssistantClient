@@ -63,10 +63,16 @@ pio device monitor -b 921600
 
 Arduino IDE:
 
-1. Install the **FastLED** library.
-2. Create a sketch for your ESP32 board and paste `src/main.cpp` (keep the config
-   block at the top).
-3. Set the board and port, then upload.
+1. Install the **FastLED** library (Tools -> Manage Libraries -> FastLED).
+2. Generate a ready sketch and open it:
+   ```bash
+   python3 firmware/esp32_usb_matrix/make_sketch.py
+   open firmware/esp32_usb_matrix/arduino/kera_matrix/kera_matrix.ino
+   ```
+   Alternatively create a new sketch and paste `src/main.cpp` into it.
+3. Tools -> Board -> **ESP32 Dev Module**, Tools -> Port -> the USB port, then Upload.
+   If uploading fails at 921600, set Tools -> Upload Speed to **115200**.
+4. Close the Serial Monitor before sending frames: it holds the port.
 
 ## Bring-up check
 

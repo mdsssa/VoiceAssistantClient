@@ -198,11 +198,21 @@ class Renderer:
                 self._sprite_state = meta["state"]
                 self._sprite_started = t
 
-            # Test patterns and scrolling text win over sprite animations.
-            if self.sprites is not None and not meta["pattern"] and not meta["text"]:
+            # Test patterns and scrolling text win over sprite animations, and
+            # the countdown screen wins over an idle animation.
+            use_sprites = (
+                self.sprites is not None
+                and not meta["pattern"]
+                and not meta["text"]
+                and not scenes.status_overlay(meta["state"], meta["timer"])
+            )
+            if use_sprites:
                 try:
                     frame = self.sprites.frame(
-                        meta["state"], t - self._sprite_started, meta["brightness"]
+                        meta["state"],
+                        t - self._sprite_started,
+                        meta["brightness"],
+                        meta["accent"],
                     )
                 except Exception as e:  # a broken animation should not kill the panel
                     print(f"[display] sprite error: {e}")

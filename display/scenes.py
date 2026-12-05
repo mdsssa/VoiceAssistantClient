@@ -186,6 +186,15 @@ def _pattern(c: Canvas, name: str, t: float) -> None:
         c.text_centered(name[:5].upper(), 5, WHITE)
 
 
+def status_overlay(state: str, timer_seconds: float = 0) -> bool:
+    """True when a built-in informational screen must win over sprite art.
+
+    A running timer is drawn by the idle scene as a countdown; showing an idle
+    sprite instead would hide it.
+    """
+    return (state or "idle").lower() == "idle" and timer_seconds > 0
+
+
 def render_frame(
     state: str = "idle",
     t: float = 0.0,

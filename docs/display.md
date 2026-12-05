@@ -34,18 +34,21 @@ display.server  (mini-PC, port 8090)
 
 ## Sprite animations
 
-Scenes can be replaced by PNG frame folders, no code changes and no restart:
+Animations are PNG frame folders in [`display/sprites/`](../display/sprites/). The
+repo ships a generated set for most states, so the panel has art out of the box:
 
 ```text
-sprites/
+display/sprites/
   idle_animation/
     1.png
     2.png
-    3.png
-    meta.json        # optional: {"fps": 10}
-  listening_anim/
-    1.png
-    2.png
+    meta.json        # {"fps": 4.0, "accent": true}
+  listening_animation/
+  thinking_animation/
+  speaking_animation/
+  error_animation/
+  alarm_animation/
+  music_animation/
 ```
 
 The folder name maps to a state after lowercasing and stripping `_animation`,
@@ -54,15 +57,30 @@ The folder name maps to a state after lowercasing and stripping `_animation`,
 16x16 with nearest-neighbour, and looped at 8 fps by default or the folder's
 `meta.json` value. Transparent PNGs are composited on black.
 
+The shipped folders use `"accent": true`: their frames are grayscale masks, so
+they are tinted with `DISPLAY_ACCENT` at runtime and the color picker keeps
+working. Colored art can omit the flag and is shown as-is.
+
 The folder is rescanned when files change, so new frames appear within a couple
 of seconds, and each animation restarts from its first frame when its state
-becomes active. Until a state has frames, the built-in scene from `display/scenes.py`
-is used; test patterns and scrolling text still take priority over sprites.
+becomes active. Until a state has frames, the built-in scene from
+`display/scenes.py` is used; test patterns and scrolling text still take priority
+over sprites. A running timer still draws the countdown screen instead of the
+idle animation, and `timer` has no shipped folder on purpose. An `idle` folder
+replaces the clock screen too; delete `display/sprites/idle_animation/` (or set
+`SPRITES=0`) to get the clock back.
+
+Regenerate the shipped animations after editing `scenes.py`:
+
+```bash
+python -m display.export_sprites
+python -m display.export_sprites --only idle   # one state
+```
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `SPRITES` | 1 | `0` disables folder animations |
-| `SPRITES_DIR` | `sprites/` in the repo | where the folders live |
+| `SPRITES_DIR` | `display/sprites/` | where the folders live |
 | `SPRITES_FPS` | 8 | default loop speed |
 
 ```bash
@@ -71,7 +89,7 @@ curl -X POST http://127.0.0.1:8090/api/sprites/reload
 ```
 
 Pillow is required for PNG loading: `pip install pillow`. The format is also
-described in [sprites/README.md](../sprites/README.md).
+described in [display/sprites/README.md](../display/sprites/README.md).
 
 ## Hardware
 

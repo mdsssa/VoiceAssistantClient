@@ -15,7 +15,6 @@ import base64
 import json
 import os
 import time
-from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
@@ -29,7 +28,7 @@ except Exception:
 from .ddp import DDPSender
 from .renderer import Renderer, STATES
 from .scenes import DEFAULT_ACCENT
-from .sprites import DEFAULT_FPS as SPRITE_FPS, SpriteLibrary
+from .animations import DEFAULT_FPS as SPRITE_FPS, SpriteLibrary
 
 
 def _parse_color(value: str | None, default=DEFAULT_ACCENT):
@@ -56,9 +55,7 @@ def create_app() -> Flask:
 
     sprites = None
     if os.environ.get("SPRITES", "1").strip().lower() not in {"0", "false", "no", "off"}:
-        sprites_root = os.environ.get("SPRITES_DIR", "").strip() or str(
-            Path(__file__).resolve().parent.parent / "sprites"
-        )
+        sprites_root = os.environ.get("SPRITES_DIR", "").strip() or None
         try:
             sprites = SpriteLibrary(
                 sprites_root,

@@ -215,7 +215,7 @@ check_display() {
 
   local sprites_root png
   sprites_root="${SPRITES_DIR:-$(env_value SPRITES_DIR || true)}"
-  sprites_root="${sprites_root:-$ROOT/sprites}"
+  sprites_root="${sprites_root:-$ROOT/display/sprites}"
   png="$(find "$sprites_root" -maxdepth 2 -name '*.png' -print -quit 2>/dev/null || true)"
   if [ -n "$png" ]; then
     if (cd "$ROOT" && "$PY" -c "import PIL") >/dev/null 2>&1; then

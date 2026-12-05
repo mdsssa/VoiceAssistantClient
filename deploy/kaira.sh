@@ -4,14 +4,18 @@
 #
 #   bash deploy/kaira.sh check              check files, .env, dependencies, ports, and units
 #   bash deploy/kaira.sh status             show service status only
-#   bash deploy/kaira.sh restart            restart the 5 services (leaves librespot alone)
+#   bash deploy/kaira.sh restart            restart the 5 assistant services (leaves librespot alone)
 #   bash deploy/kaira.sh restart tgbot      restart a single unit
 #   bash deploy/kaira.sh logs [unit]        follow the journal (default: kaira-wakeword)
+#   bash deploy/kaira.sh install-display    install/enable the optional kaira-display unit
+#
+# kaira-display is optional: checks and restarts skip it when the unit is not installed.
 
 set -o pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UNITS=(kaira-stt kaira-tts kaira-timers kaira-wakeword tgbot)
+DISPLAY_UNITS=(kaira-display)
 OPTIONAL_UNITS=(librespot)
 fail=0
 
@@ -25,10 +29,11 @@ usage() {
   cat <<'TXT'
 Usage: bash deploy/kaira.sh <command>
 
-  check          check files, .env, Python dependencies, ports, and units
+  check          check files, .env, Python dependencies, ports, display, and units
   status         show service status
   restart [u]    restart all services or one specified unit
   logs [u]       follow the journal (default: kaira-wakeword)
+  install-display  install and enable the optional kaira-display user unit
 TXT
 }
 
@@ -131,23 +136,98 @@ check_python() {
   done
 }
 
+port_listening() {
+  local p="$1"
+  if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -qE "[:.]$p[[:space:]]"; then
+    return 0
+  fi
+  if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
+display_port() {
+  local p
+  p="${DISPLAY_PORT:-$(env_value DISPLAY_PORT || true)}"
+  printf '%s' "${p:-8090}"
+}
+
 check_ports() {
   section "Ports"
   if ! command -v ss >/dev/null 2>&1 && ! command -v lsof >/dev/null 2>&1; then
     warn "no ss/lsof - cannot check ports"
     return
   fi
-  local p unit
-  for p in 8001 8003; do
-    unit=$([ "$p" = 8001 ] && echo kaira-stt || echo kaira-tts)
-    if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -qE "[:.]$p[[:space:]]"; then
+  local spec p unit
+  for spec in 8001:kaira-stt 8003:kaira-tts "$(display_port):kaira-display"; do
+    p="${spec%%:*}"
+    unit="${spec#*:}"
+    if [ "$unit" = "kaira-display" ] && ! has_unit "$unit"; then
+      info ":$p skipped (kaira-display is not installed)"
+      continue
+    fi
+    if port_listening "$p"; then
       ok ":$p is listening ($unit)"
-    elif command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
-      ok ":$p is listening ($unit)"
+    elif [ "$unit" = "kaira-display" ]; then
+      if "${CTL[@]}" is-enabled "$unit" >/dev/null 2>&1; then
+        bad ":$p is not listening ($unit) - see: bash deploy/kaira.sh logs $unit"
+      else
+        info ":$p is not listening ($unit is installed but disabled)"
+      fi
     else
       bad ":$p is not listening ($unit)"
     fi
   done
+}
+
+check_display() {
+  section "Display (16x16)"
+  if [ ! -f "$ROOT/display/server.py" ]; then
+    info "display package not found - skipping"
+    return
+  fi
+
+  if [ -z "$PY" ] || [ ! -x "$PY" ]; then
+    warn "no python - cannot import display.server"
+  elif (cd "$ROOT" && "$PY" -c "import display.server") >/dev/null 2>&1; then
+    ok "display package imports"
+  else
+    bad "cannot import display.server (flask missing?)"
+  fi
+
+  local serial wled accent port
+  serial="${SERIAL_PORT:-$(env_value SERIAL_PORT || true)}"
+  wled="${WLED_HOST:-$(env_value WLED_HOST || true)}"
+  accent="${DISPLAY_ACCENT:-$(env_value DISPLAY_ACCENT || true)}"
+  port="$(display_port)"
+
+  if [ -n "$serial" ]; then
+    if [ -e "$serial" ]; then ok "SERIAL_PORT=$serial"; else bad "SERIAL_PORT does not exist: $serial"; fi
+  else
+    info "SERIAL_PORT is not set (USB transport off)"
+  fi
+  if [ -n "$wled" ]; then ok "WLED_HOST=$wled"; else info "WLED_HOST is not set (DDP transport off)"; fi
+  if [ -n "$accent" ]; then ok "DISPLAY_ACCENT=$accent"; fi
+  if [ -z "$serial" ] && [ -z "$wled" ]; then
+    info "no transport configured - preview only on :$port"
+  fi
+
+  if has_unit kaira-display; then
+    if [ "$("${CTL[@]}" is-active kaira-display 2>/dev/null || true)" = "active" ]; then
+      if command -v curl >/dev/null 2>&1; then
+        if curl -fsS --max-time 2 "http://127.0.0.1:$port/api/status" >/dev/null 2>&1; then
+          ok "display API responds on :$port"
+        else
+          bad "display API does not respond on :$port"
+        fi
+      else
+        warn "no curl - cannot query the display API"
+      fi
+    fi
+  else
+    info "kaira-display is not installed (optional): bash deploy/kaira.sh install-display"
+  fi
 }
 
 check_services() {
@@ -160,9 +240,13 @@ check_services() {
   ok "context: ${CTL[*]}"
 
   local u state exec_line wd user dead arg
-  for u in "${UNITS[@]}" "${OPTIONAL_UNITS[@]}"; do
+  for u in "${UNITS[@]}" "${DISPLAY_UNITS[@]}" "${OPTIONAL_UNITS[@]}"; do
     if ! has_unit "$u"; then
-      warn "no unit $u"
+      if [ "$u" = "kaira-display" ]; then
+        info "no unit $u (optional: bash deploy/kaira.sh install-display)"
+      else
+        warn "no unit $u"
+      fi
       continue
     fi
 
@@ -285,13 +369,17 @@ restart_units() {
 
   local list=("$@")
   if [ ${#list[@]} -eq 0 ]; then
-    list=(kaira-stt kaira-tts tgbot kaira-timers kaira-wakeword)
+    list=(kaira-stt kaira-tts tgbot kaira-timers kaira-wakeword kaira-display)
   fi
 
   local u state
   for u in "${list[@]}"; do
     if ! has_unit "$u"; then
-      warn "no unit $u"
+      if [ "$u" = "kaira-display" ]; then
+        info "skip $u (optional: bash deploy/kaira.sh install-display)"
+      else
+        warn "no unit $u"
+      fi
       continue
     fi
     if "${CTL[@]}" restart "$u" 2>/dev/null; then
@@ -327,6 +415,64 @@ logs_cmd() {
   fi
 }
 
+install_display() {
+  local template="$ROOT/deploy/kaira-display.service"
+  if [ ! -f "$template" ]; then
+    echo "missing unit template: $template"
+    exit 1
+  fi
+  if [ -z "$PY" ] || [ ! -x "$PY" ]; then
+    echo "no python interpreter found - run: bash deploy/kaira.sh check"
+    exit 1
+  fi
+  if ! command -v systemctl >/dev/null 2>&1; then
+    echo "systemctl not found - this machine does not use systemd"
+    exit 1
+  fi
+  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  fi
+  if ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "systemctl --user is not available in this session."
+    echo "Install manually: copy deploy/kaira-display.service to ~/.config/systemd/user/,"
+    echo "replace @ROOT@ with $ROOT and @PYTHON@ with $PY, then enable it."
+    exit 1
+  fi
+
+  if [ ${#CTL[@]} -gt 0 ] && [ "${CTL[1]:-}" != "--user" ]; then
+    info "note: kaira-* units are system-wide; kaira-display will run as a user unit"
+  fi
+
+  local unit_dir="$HOME/.config/systemd/user"
+  local unit="$unit_dir/kaira-display.service"
+  mkdir -p "$unit_dir"
+  sed -e "s|@ROOT@|$ROOT|g" -e "s|@PYTHON@|$PY|g" "$template" > "$unit"
+  ok "wrote $unit"
+
+  systemctl --user daemon-reload
+  if ! systemctl --user enable --now kaira-display; then
+    bad "failed to enable kaira-display"
+    info "see: journalctl --user -u kaira-display -n 50 --no-pager"
+    exit 1
+  fi
+
+  sleep 2
+  local state
+  state=$(systemctl --user is-active kaira-display 2>/dev/null || true)
+  if [ "$state" = "active" ]; then
+    ok "kaira-display active"
+    info "preview: http://127.0.0.1:$(display_port)"
+    info "logs: bash deploy/kaira.sh logs kaira-display"
+    if ! loginctl show-user "$(id -un)" 2>/dev/null | grep -q 'Linger=yes'; then
+      info "optional: sudo loginctl enable-linger $(id -un) - keeps the display running after logout"
+    fi
+  else
+    bad "kaira-display: ${state:-unknown}"
+    info "see: journalctl --user -u kaira-display -n 50 --no-pager"
+    exit 1
+  fi
+}
+
 cmd="${1:-check}"
 case "$cmd" in
   check)
@@ -335,6 +481,7 @@ case "$cmd" in
     check_python
     check_ports
     check_services
+    check_display
     check_audio
     check_timers_file
     summary
@@ -354,6 +501,9 @@ case "$cmd" in
   logs)
     shift
     logs_cmd "$@"
+    ;;
+  install-display)
+    install_display
     ;;
   help|-h|--help)
     usage

@@ -32,6 +32,7 @@ env/
 # --- state and tokens ---
 .timers.json
 wakeConfig.json
+:memory:.ses
 
 # --- test artifacts and logs ---
 test_tts.wav

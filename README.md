@@ -93,7 +93,7 @@ Separate processes:
 | [sstServer.py](sstServer.py) | Flask + faster-whisper, `:8001` |
 | [ttsServer.py](ttsServer.py) | Flask + Silero, `:8003` |
 | [testmic.py](testmic.py) | Prints microphone level - useful for tuning the VAD threshold |
-| [deploy/kaira.sh](deploy/kaira.sh) | Checks and restarts systemd services on the server |
+| [deploy/kaira.sh](deploy/kaira.sh) | Checks/restarts systemd services and installs the display unit |
 | [display/](display/) | 16x16 renderer, preview daemon, USB serial and DDP transports |
 | [firmware/esp32_usb_matrix/](firmware/esp32_usb_matrix/) | ESP32 firmware for frames over USB serial |
 | [docs/display.md](docs/display.md) | Hardware, power, USB serial, WLED, and display setup |
@@ -230,6 +230,9 @@ SERIAL_PORT=/dev/serial/by-id/usb-REPLACE-ME-if00-port0 python -m display.server
 WLED_HOST=192.168.1.50 python -m display.server
 ```
 
+On the server, `bash deploy/kaira.sh install-display` installs and enables the `kaira-display`
+user unit, so the preview and the panel start together with the rest of the assistant.
+
 The USB port powers the ESP32 and carries data; the LED panel needs its own 5 V supply. The
 assistant automatically publishes `idle`, `listening`, `thinking`, `speaking`, `error`, `timer`,
 `alarm`, and `music`. If the display daemon is down, the voice loop is unaffected.
@@ -242,16 +245,24 @@ Wiring, power budget, firmware build, WLED settings, test patterns, and troubles
 ## systemd on the server
 
 Services: `kaira-stt`, `kaira-tts`, `kaira-timers`, `kaira-wakeword`, `tgbot`, plus a separate
-`librespot` (left untouched). Entry points have not changed, so the unit files do not need to be
-edited: after `git pull`, restart the services. The assistant itself has no new dependencies; the
-optional USB display needs `pyserial` (`pip install pyserial`).
+`librespot` (left untouched) and the optional `kaira-display` daemon. Entry points have not
+changed, so the unit files do not need to be edited: after `git pull`, restart the services. The
+assistant itself has no new dependencies; the optional USB display needs `pyserial`
+(`pip install pyserial`).
 
 ```bash
 bash deploy/kaira.sh check             # read-only: files, .env, dependencies, ports, units
-bash deploy/kaira.sh restart           # restarts 5 services, leaves librespot alone
+bash deploy/kaira.sh restart           # restarts the assistant services and the display
 bash deploy/kaira.sh restart tgbot     # restarts a single service
+bash deploy/kaira.sh install-display   # installs and starts the optional display unit
 bash deploy/kaira.sh logs kaira-wakeword
 ```
+
+`kaira-display` is optional: `check`, `restart`, and `status` skip it until it is installed, and
+`install-display` generates `~/.config/systemd/user/kaira-display.service` from
+[deploy/kaira-display.service](deploy/kaira-display.service) with the detected Python and project
+path. Display settings (`SERIAL_PORT`, `WLED_HOST`, `DISPLAY_ACCENT`, `DISPLAY_PORT`) are read from
+`.env`; with none of them set the daemon serves the browser preview only.
 
 The script detects whether the units are user units (`systemctl --user`) or system units
 (`systemctl`) and prints the `ExecStart` line for each service. If `check` reports a problem,

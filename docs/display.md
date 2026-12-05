@@ -254,42 +254,44 @@ The assistant emits states when the display package is installed:
 The client is fire-and-forget. If the daemon is not running, the assistant
 continues normally.
 
-### systemd user unit (USB example)
+### Autostart with systemd
 
-`~/.config/systemd/user/kaira-display.service`:
+The display daemon is optional and ships as `kaira-display`. One command installs and starts it:
+
+```bash
+bash deploy/kaira.sh install-display
+```
+
+The script fills [deploy/kaira-display.service](../deploy/kaira-display.service) with the detected
+Python interpreter and project path, writes it to `~/.config/systemd/user/kaira-display.service`,
+runs `daemon-reload`, and enables the unit. Check it with:
+
+```bash
+bash deploy/kaira.sh check             # ports, transport settings, API response
+bash deploy/kaira.sh logs kaira-display
+bash deploy/kaira.sh restart kaira-display
+```
+
+The daemon reads `SERIAL_PORT`, `SERIAL_BAUD`, `WLED_HOST`, `WLED_PORT`, `DISPLAY_ACCENT`,
+`DISPLAY_PORT`, `DISPLAY_FPS`, and `DISPLAY_BIND` from `.env` (see [.env.example](../.env.example)
+for display keys), so the unit file does not need editing when the panel changes.
+
+To keep the daemon running after you log out, enable lingering once:
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+If `systemctl --user` is unavailable in the current session, `install-display` prints the manual
+steps. The generated unit looks like this:
 
 ```ini
-[Unit]
-Description=Kera 16x16 display
-After=network-online.target
-Wants=network-online.target
-
 [Service]
 Type=simple
 WorkingDirectory=%h/VoiceAssistantClient
 ExecStart=%h/VoiceAssistantClient/venv/bin/python -m display.server
-Environment=SERIAL_PORT=/dev/serial/by-id/usb-REPLACE-ME-if00-port0
-Environment=SERIAL_BAUD=921600
-Environment="DISPLAY_ACCENT=#00c8ff"
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
-RestartSec=3
-
-[Install]
-WantedBy=default.target
-```
-
-```bash
-systemctl --user daemon-reload
-systemctl --user enable --now kaira-display
-systemctl --user status kaira-display
-```
-
-For WLED, replace `SERIAL_PORT` with `Environment=WLED_HOST=192.168.1.50`.
-`deploy/kaira.sh` can restart it explicitly:
-
-```bash
-bash deploy/kaira.sh restart kaira-display
 ```
 
 ## Troubleshooting

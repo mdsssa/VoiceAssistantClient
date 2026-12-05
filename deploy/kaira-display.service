@@ -1,0 +1,16 @@
+[Unit]
+Description=Kera 16x16 display daemon (preview + USB serial + WLED)
+Documentation=file://@ROOT@/docs/display.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+ExecStart=@PYTHON@ -m display.server
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

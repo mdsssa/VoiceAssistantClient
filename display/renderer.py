@@ -122,10 +122,11 @@ class DisplayState:
 class Renderer:
     """Renders frames at a fixed rate and pushes them to configured links."""
 
-    def __init__(self, ddp=None, serial_link=None, fps: int = 30) -> None:
+    def __init__(self, ddp=None, serial_link=None, fps: int = 30, sprites=None) -> None:
         self.state = DisplayState()
         self.ddp = ddp
         self.serial_link = serial_link
+        self.sprites = sprites
         self.fps = max(1, min(60, int(fps)))
         self._lock = threading.Lock()
         self._frame = bytes(16 * 16 * 3)
@@ -145,6 +146,8 @@ class Renderer:
         self._frames = 0
         self._fps = 0.0
         self._send_errors = 0
+        self._sprite_state = ""
+        self._sprite_started = 0.0
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -176,6 +179,7 @@ class Renderer:
                     "ddp_errors": getattr(self.ddp, "errors", 0) if self.ddp else 0,
                     "serial_errors": getattr(self.serial_link, "errors", 0) if self.serial_link else 0,
                     "send_errors": self._send_errors,
+                    "sprites": self.sprites.summary() if self.sprites is not None else {},
                 }
             )
         return meta
@@ -188,21 +192,37 @@ class Renderer:
             frame_started = time.monotonic()
             t = frame_started - started
             meta = self.state.snapshot()
-            try:
-                frame = scenes.render_frame(
-                    state=meta["state"],
-                    t=t,
-                    level=meta["level"],
-                    text=meta["text"],
-                    text_color=meta["text_color"],
-                    timer_seconds=meta["timer"],
-                    brightness=meta["brightness"],
-                    pattern=meta["pattern"],
-                    accent=meta["accent"],
-                )
-            except Exception as e:  # a broken scene should not kill the panel
-                print(f"[display] render error: {e}")
-                frame = bytes(16 * 16 * 3)
+            frame = None
+            # Every state change restarts its animation from the first frame.
+            if meta["state"] != self._sprite_state:
+                self._sprite_state = meta["state"]
+                self._sprite_started = t
+
+            # Test patterns and scrolling text win over sprite animations.
+            if self.sprites is not None and not meta["pattern"] and not meta["text"]:
+                try:
+                    frame = self.sprites.frame(
+                        meta["state"], t - self._sprite_started, meta["brightness"]
+                    )
+                except Exception as e:  # a broken animation should not kill the panel
+                    print(f"[display] sprite error: {e}")
+
+            if frame is None:
+                try:
+                    frame = scenes.render_frame(
+                        state=meta["state"],
+                        t=t,
+                        level=meta["level"],
+                        text=meta["text"],
+                        text_color=meta["text_color"],
+                        timer_seconds=meta["timer"],
+                        brightness=meta["brightness"],
+                        pattern=meta["pattern"],
+                        accent=meta["accent"],
+                    )
+                except Exception as e:  # a broken scene should not kill the panel
+                    print(f"[display] render error: {e}")
+                    frame = bytes(16 * 16 * 3)
 
             for link in (self.ddp, self.serial_link):
                 if link is None:

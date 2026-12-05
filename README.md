@@ -96,6 +96,7 @@ Separate processes:
 | [deploy/kaira.sh](deploy/kaira.sh) | Checks/restarts systemd services and installs the display unit |
 | [display/](display/) | 16x16 renderer, preview daemon, USB serial and DDP transports |
 | [display/panel_test.py](display/panel_test.py) | Sends test frames to a real panel over USB serial |
+| [display/sprites.py](display/sprites.py) | Folder-based PNG animations (`sprites/<state>_animation/*.png`) |
 | [firmware/esp32_usb_matrix/](firmware/esp32_usb_matrix/) | ESP32 firmware for frames over USB serial |
 | [docs/display.md](docs/display.md) | Hardware, power, USB serial, WLED, and display setup |
 | [sort_downloads.py](sort_downloads.py) | Standalone `~/Downloads` cleanup utility, unrelated to the assistant |
@@ -230,6 +231,10 @@ SERIAL_PORT=/dev/serial/by-id/usb-REPLACE-ME-if00-port0 python -m display.server
 # WLED panel
 WLED_HOST=192.168.1.50 python -m display.server
 ```
+
+Animations can also come from folders: drop `sprites/idle_animation/1.png`, `2.png`, ... and the
+daemon loops them while that state is active. The folder is rescanned live, and a missing folder
+falls back to the built-in scene. Format: [sprites/README.md](sprites/README.md).
 
 On the server, `bash deploy/kaira.sh install-display` installs and enables the `kaira-display`
 user unit, so the preview and the panel start together with the rest of the assistant.

@@ -213,6 +213,20 @@ check_display() {
     info "no transport configured - preview only on :$port"
   fi
 
+  local sprites_root png
+  sprites_root="${SPRITES_DIR:-$(env_value SPRITES_DIR || true)}"
+  sprites_root="${sprites_root:-$ROOT/sprites}"
+  png="$(find "$sprites_root" -maxdepth 2 -name '*.png' -print -quit 2>/dev/null || true)"
+  if [ -n "$png" ]; then
+    if (cd "$ROOT" && "$PY" -c "import PIL") >/dev/null 2>&1; then
+      ok "sprite frames found in $sprites_root (Pillow installed)"
+    else
+      bad "sprite PNGs found but Pillow is missing - pip install pillow"
+    fi
+  else
+    info "no sprite frames in $sprites_root (built-in scenes only)"
+  fi
+
   if has_unit kaira-display; then
     if [ "$("${CTL[@]}" is-active kaira-display 2>/dev/null || true)" = "active" ]; then
       if command -v curl >/dev/null 2>&1; then

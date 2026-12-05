@@ -15,6 +15,7 @@ import base64
 import json
 import os
 import time
+from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
@@ -28,6 +29,7 @@ except Exception:
 from .ddp import DDPSender
 from .renderer import Renderer, STATES
 from .scenes import DEFAULT_ACCENT
+from .sprites import DEFAULT_FPS as SPRITE_FPS, SpriteLibrary
 
 
 def _parse_color(value: str | None, default=DEFAULT_ACCENT):
@@ -52,6 +54,19 @@ def create_app() -> Flask:
     accent = _parse_color(os.environ.get("DISPLAY_ACCENT"), DEFAULT_ACCENT)
     fps = int(os.environ.get("DISPLAY_FPS", "30"))
 
+    sprites = None
+    if os.environ.get("SPRITES", "1").strip().lower() not in {"0", "false", "no", "off"}:
+        sprites_root = os.environ.get("SPRITES_DIR", "").strip() or str(
+            Path(__file__).resolve().parent.parent / "sprites"
+        )
+        try:
+            sprites = SpriteLibrary(
+                sprites_root,
+                default_fps=float(os.environ.get("SPRITES_FPS", SPRITE_FPS)),
+            )
+        except Exception as e:
+            print(f"Sprites disabled: {e}")
+
     ddp = DDPSender(wled_host, port=wled_port) if wled_host else None
     serial_link = None
     if serial_port:
@@ -62,12 +77,13 @@ def create_app() -> Flask:
         except Exception as e:
             print(f"Serial display disabled: {e}")
 
-    renderer = Renderer(ddp=ddp, serial_link=serial_link, fps=fps)
+    renderer = Renderer(ddp=ddp, serial_link=serial_link, fps=fps, sprites=sprites)
     renderer.state.set_accent(accent)
     renderer.start()
     app.config["RENDERER"] = renderer
     app.config["WLED_HOST"] = wled_host
     app.config["SERIAL_PORT"] = serial_port
+    app.config["SPRITES"] = sprites
 
     @app.get("/")
     def index():
@@ -120,6 +136,28 @@ def create_app() -> Flask:
             return jsonify({"ok": False, "error": "seconds must be an integer"}), 400
         renderer.state.set_timer(seconds)
         return jsonify({"ok": True, "seconds": max(0, seconds)})
+
+    @app.get("/api/sprites")
+    def sprites_list():
+        library = app.config.get("SPRITES")
+        if library is None:
+            return jsonify({"enabled": False, "root": "", "animations": {}})
+        library.refresh()
+        return jsonify(
+            {
+                "enabled": True,
+                "root": str(library.root),
+                "animations": library.summary(),
+            }
+        )
+
+    @app.post("/api/sprites/reload")
+    def sprites_reload():
+        library = app.config.get("SPRITES")
+        if library is None:
+            return jsonify({"ok": False, "error": "sprites are disabled"}), 400
+        library.reload()
+        return jsonify({"ok": True, "animations": library.summary()})
 
     @app.post("/api/brightness")
     def set_brightness():

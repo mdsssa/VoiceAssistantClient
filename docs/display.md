@@ -32,6 +32,47 @@ display.server  (mini-PC, port 8090)
         +--> WLED DDP (UDP 4048) --> ESP32 + WLED --> panel
 ```
 
+## Sprite animations
+
+Scenes can be replaced by PNG frame folders, no code changes and no restart:
+
+```text
+sprites/
+  idle_animation/
+    1.png
+    2.png
+    3.png
+    meta.json        # optional: {"fps": 10}
+  listening_anim/
+    1.png
+    2.png
+```
+
+The folder name maps to a state after lowercasing and stripping `_animation`,
+`_anim`, or `_loop`, so `idle_animation`, `idle_anim`, and `idle` all drive the
+`idle` state. Frames are sorted naturally (`2.png` before `10.png`), scaled to
+16x16 with nearest-neighbour, and looped at 8 fps by default or the folder's
+`meta.json` value. Transparent PNGs are composited on black.
+
+The folder is rescanned when files change, so new frames appear within a couple
+of seconds, and each animation restarts from its first frame when its state
+becomes active. Until a state has frames, the built-in scene from `display/scenes.py`
+is used; test patterns and scrolling text still take priority over sprites.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `SPRITES` | 1 | `0` disables folder animations |
+| `SPRITES_DIR` | `sprites/` in the repo | where the folders live |
+| `SPRITES_FPS` | 8 | default loop speed |
+
+```bash
+curl http://127.0.0.1:8090/api/sprites          # loaded animations
+curl -X POST http://127.0.0.1:8090/api/sprites/reload
+```
+
+Pillow is required for PNG loading: `pip install pillow`. The format is also
+described in [sprites/README.md](../sprites/README.md).
+
 ## Hardware
 
 This guide assumes a **WS2812B / NeoPixel** 16x16 panel: 5 V, data, ground. A

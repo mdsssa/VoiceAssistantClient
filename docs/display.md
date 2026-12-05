@@ -263,6 +263,57 @@ sudo usermod -aG dialout "$USER"
 # log out and back in
 ```
 
+### Checklist: panel on the mini-PC
+
+1. Plug the ESP32 into the mini-PC; the firmware stays on the board, nothing to
+   reflash.
+2. Find the device:
+
+   ```bash
+   ls /dev/serial/by-id/
+   # CH340 boards without a serial number may only offer /dev/ttyUSB0
+   ```
+
+3. Allow the service user to open the port (`dialout` group, then re-login).
+4. Put the port in `.env` in the repo root:
+
+   ```text
+   SERIAL_PORT=/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
+   SERIAL_BAUD=921600
+   ```
+
+   The daemon reads `.env` from its `WorkingDirectory`, so the unit file does not
+   need editing.
+
+5. Start (or restart) the display unit:
+
+   ```bash
+   bash deploy/kaira.sh restart kaira-display   # first time: install-display
+   ```
+
+6. Verify:
+
+   ```bash
+   bash deploy/kaira.sh check
+   curl -s http://127.0.0.1:8090/api/status | grep -o '"serial":[a-z]*'
+   curl -s http://127.0.0.1:8090/api/sprites | head -c 200
+   ```
+
+   `"serial":true` means frames are reaching the ESP32.
+
+7. Autostart after a reboot (user unit):
+
+   ```bash
+   sudo loginctl enable-linger "$USER"
+   sudo reboot
+   ```
+
+   After the reboot `systemctl --user status kaira-display` should be `active`
+   and the panel should show the idle animation.
+
+Only one process can hold the serial port. Stop `kaira-display` before running
+`panel_test` on the server, then start it again.
+
 ### Protocol
 
 ```text

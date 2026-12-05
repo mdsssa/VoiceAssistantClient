@@ -57,13 +57,13 @@ A WS2812B LED can draw about 60 mA at full white. 256 LEDs is 15.4 A worst case.
 USB 2.0 gives 0.5 A, USB 3.0 about 0.9 A, and even a 5 V/3 A USB-C port is
 marginal for a bright 16x16 panel.
 
-Use the mini-PC USB port for **the ESP32 and data only**. Power the panel from a
-separate 5 V 5-10 A supply, and connect all grounds together. The firmware
-limits current to 5000 mA by default; a real 5 V supply with a fuse protects the
-panel and wiring.
+Use the mini-PC USB port for **the ESP32 and data only**. Power the panel from its
+own 5 V supply, and connect all grounds together. The firmware limits current to
+`PANEL_MAX_MA` (2000 mA by default) and brightness to `PANEL_BRIGHTNESS` (40/255); a real
+supply with a fuse protects the panel and wiring.
 
 If you absolutely want a single cable, use a USB-C PD 5 V/3 A source and lower
-`MAX_CURRENT_MA` and brightness. Expect dim output and possible port protection
+`PANEL_MAX_MA` and `PANEL_BRIGHTNESS`. Expect dim output and possible port protection
 trips; this is not the recommended build.
 
 ### Wiring (USB serial)
@@ -96,15 +96,49 @@ Arduino IDE:
 2. Create an ESP32 sketch and paste `firmware/esp32_usb_matrix/src/main.cpp`.
 3. Set the board and port, then upload.
 
-Edit `src/main.cpp` if needed:
+The panel settings live in one config block at the top of `src/main.cpp` and can be
+overridden with `-D` build flags instead of editing the file:
 
 | Define | Default | Meaning |
 |---|---|---|
 | `LED_PIN` | 16 | ESP32 data pin |
-| `SERPENTINE` | 1 | Panel wiring snakes on odd rows |
-| `MAX_CURRENT_MA` | 5000 | FastLED power limit |
+| `WIDTH` / `HEIGHT` | 16 / 16 | Panel size |
+| `NUM_LEDS` | 256 | `WIDTH * HEIGHT` |
+| `PANEL_BRIGHTNESS` | 40 | Global cap, 0-255 (40 is ~16% of full scale) |
+| `PANEL_MAX_MA` | 2000 | FastLED power limit for the 5 V rail |
+| `SERPENTINE` | 1 | 1 for snake-wired panel, 0 for row-by-row |
+| `BAUD` | 921600 | Must match `SERIAL_BAUD` on the host |
+
+For example, a brighter panel on a stronger supply:
+
+```bash
+PLATFORMIO_BUILD_FLAGS="-DPANEL_BRIGHTNESS=90 -DPANEL_MAX_MA=5000" pio run -t upload
+```
 
 The boot sequence flashes red, green, and blue, then blanks until frames arrive.
+If red and green are swapped, change `GRB` to `RGB` in `FastLED.addLeds<...>`.
+
+### Bring-up before the daemon
+
+`display/panel_test.py` sends frames straight to the ESP32, so the panel can be
+checked without Flask or the assistant:
+
+```bash
+SERIAL_PORT=/dev/serial/by-id/usb-... python -m display.panel_test --pattern corners
+python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
+```
+
+| Pattern | What it proves |
+|---|---|
+| `corners` | red top-left, green top-right, blue bottom-left, white bottom-right -> orientation and color order |
+| `lines` | straight vertical lines at x=2 and x=13 -> `SERPENTINE` is correct (a zigzag means it is not) |
+| `arrow` | arrow points up, red pixel bottom-left -> no rotation or mirroring |
+| `bars` | red, green, blue, white left to right -> color order |
+| `gradient` | smooth red/green ramp -> no dead pixels or stuck channels |
+| `face` | the real idle scene -> accent color on hardware |
+| `solid` | red, green, blue, white, off once per second |
+
+`--dry-run` builds and checks the packets without opening a port.
 
 ### Run the display daemon
 
@@ -298,11 +332,13 @@ Restart=on-failure
 
 **USB: nothing on the panel**
 
+- Run `python -m display.panel_test --pattern corners` first: it bypasses the daemon.
 - Check `ls /dev/serial/by-id/` and the `SERIAL_PORT` path.
 - Check permissions: user in `dialout`, then log out and back in.
 - Confirm the firmware boot flash (red/green/blue). If it does not flash, the
   ESP32 is not powered or the pin/board is wrong.
-- Check the baud rate: 921600 on both sides.
+- Check the baud rate: 921600 on both sides. If frames corrupt (random flicker,
+  dropped frames), rebuild with `-DBAUD=460800` and set `SERIAL_BAUD=460800`.
 - The firmware blanks after 3 seconds without valid frames.
 
 **USB: random colors or flicker**
@@ -321,6 +357,8 @@ Restart=on-failure
 **Wrong colors**
 
 - Set the color order in WLED or in `FastLED.addLeds` (GRB/RGB/BRG).
+- If the panel looks dim, raise `PANEL_BRIGHTNESS` (40 is only ~16%); make sure
+  the supply can handle the extra current before raising `PANEL_MAX_MA`.
 
 **Mirrored or scrambled image**
 

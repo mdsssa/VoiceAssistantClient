@@ -95,6 +95,7 @@ Separate processes:
 | [testmic.py](testmic.py) | Prints microphone level - useful for tuning the VAD threshold |
 | [deploy/kaira.sh](deploy/kaira.sh) | Checks/restarts systemd services and installs the display unit |
 | [display/](display/) | 16x16 renderer, preview daemon, USB serial and DDP transports |
+| [display/panel_test.py](display/panel_test.py) | Sends test frames to a real panel over USB serial |
 | [firmware/esp32_usb_matrix/](firmware/esp32_usb_matrix/) | ESP32 firmware for frames over USB serial |
 | [docs/display.md](docs/display.md) | Hardware, power, USB serial, WLED, and display setup |
 | [sort_downloads.py](sort_downloads.py) | Standalone `~/Downloads` cleanup utility, unrelated to the assistant |
@@ -232,6 +233,15 @@ WLED_HOST=192.168.1.50 python -m display.server
 
 On the server, `bash deploy/kaira.sh install-display` installs and enables the `kaira-display`
 user unit, so the preview and the panel start together with the rest of the assistant.
+
+Before wiring it into the assistant, bring the panel up directly:
+
+```bash
+SERIAL_PORT=/dev/serial/by-id/usb-... python -m display.panel_test --pattern all
+```
+
+`corners` shows orientation and color order, `lines` proves the serpentine setting, and `bars`
+shows the channel order. See [docs/display.md](docs/display.md) for the full checklist.
 
 The USB port powers the ESP32 and carries data; the LED panel needs its own 5 V supply. The
 assistant automatically publishes `idle`, `listening`, `thinking`, `speaking`, `error`, `timer`,

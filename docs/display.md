@@ -207,15 +207,17 @@ python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
 1. Connect the ESP32 and find its port:
 
    ```bash
+   python3 -m display.panel_test --list-ports
    ls /dev/cu.*
-   # CP2102: /dev/cu.usbserial-0001     CH340: /dev/cu.wchusbserial1420
+   # CP2102: /dev/cu.usbserial-110     CH340: /dev/cu.wchusbserial1420
+   # the number after "usbserial-" differs per board
    ```
 
 2. Send patterns straight to the panel:
 
    ```bash
-   python3 -m display.panel_test --port /dev/cu.usbserial-0001 --pattern corners
-   python3 -m display.panel_test --port /dev/cu.usbserial-0001 --pattern all --seconds 20
+   python3 -m display.panel_test --port /dev/cu.usbserial-110 --pattern corners
+   python3 -m display.panel_test --port /dev/cu.usbserial-110 --pattern all --seconds 20
    ```
 
    `pyserial` is needed (`python3 -m pip install pyserial`). Patterns other than
@@ -224,7 +226,7 @@ python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
 3. Run the preview daemon locally:
 
    ```bash
-   SERIAL_PORT=/dev/cu.usbserial-0001 python3 -m display.server
+   SERIAL_PORT=/dev/cu.usbserial-110 python3 -m display.server
    # http://127.0.0.1:8090
    ```
 

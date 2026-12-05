@@ -152,6 +152,20 @@ def build(pattern: str, tick: int) -> bytes:
     return bytes(PATTERNS[pattern]())
 
 
+def _print_ports(stream=sys.stdout) -> None:
+    try:
+        from serial.tools import list_ports
+    except ImportError:
+        return
+    ports = list(list_ports.comports())
+    if not ports:
+        print("no serial ports found - is the ESP32 plugged in?", file=stream)
+        return
+    print("available ports:", file=stream)
+    for port in ports:
+        print(f"  {port.device}  {port.description}", file=stream)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Send test frames to the 16x16 panel.")
     parser.add_argument("--port", default=os.environ.get("SERIAL_PORT", ""), help="serial device")
@@ -161,14 +175,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fps", type=float, default=30.0)
     parser.add_argument("--dry-run", action="store_true", help="build frames without opening the port")
     parser.add_argument("--list", action="store_true", help="list patterns and exit")
+    parser.add_argument("--list-ports", action="store_true", help="list serial ports and exit")
     args = parser.parse_args(argv)
 
     if args.list:
         print("patterns:", ", ".join([*PATTERNS, "solid", "all"]))
         return 0
 
+    if args.list_ports:
+        _print_ports()
+        return 0
+
     if not args.port and not args.dry_run:
         parser.error("--port is required (or set SERIAL_PORT)")
+
+    if not args.dry_run and not os.path.exists(args.port):
+        print(f"serial port not found: {args.port}", file=sys.stderr)
+        _print_ports(sys.stderr)
+        return 2
 
     link = None if args.dry_run else SerialLink(args.port, args.baud)
     period = 1.0 / max(1.0, args.fps)
@@ -197,7 +221,18 @@ def main(argv: list[str] | None = None) -> int:
                 if len(packet) != FRAME_BYTES + 6:
                     raise SystemExit(f"bad packet length: {len(packet)}")
             else:
-                link.send(frame)
+                try:
+                    link.send(frame)
+                except Exception as e:
+                    print(f"cannot open {args.port}: {e}", file=sys.stderr)
+                    print(
+                        "close the Arduino Serial Monitor and any other program using the port; "
+                        "on Linux add the user to the 'dialout' group.",
+                        file=sys.stderr,
+                    )
+                    _print_ports(sys.stderr)
+                    link.close()
+                    return 2
             sent += 1
             if args.seconds and elapsed >= args.seconds:
                 break

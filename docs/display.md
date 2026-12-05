@@ -199,6 +199,18 @@ python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
 | `gradient` | smooth red/green ramp -> no dead pixels or stuck channels |
 | `face` | the real idle scene -> accent color on hardware |
 | `solid` | red, green, blue, white, off once per second |
+| `--animation idle` | the actual PNG folder from `display/sprites/`, masks tinted with `--accent` |
+
+Play a sprite folder exactly as the daemon does, without Flask:
+
+```bash
+python3 -m display.panel_test --port /dev/cu.usbserial-110 --animation idle --seconds 20
+python3 -m display.panel_test --animation listening --accent '#ff8800'
+python3 -m display.panel_test --list-animations
+```
+
+`--list-animations` prints every loaded folder with frame count and fps, which is
+the quickest way to check that your own folder was picked up.
 
 `--dry-run` builds and checks the packets without opening a port.
 

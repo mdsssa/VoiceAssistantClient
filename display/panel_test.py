@@ -152,6 +152,16 @@ def build(pattern: str, tick: int) -> bytes:
     return bytes(PATTERNS[pattern]())
 
 
+def _parse_color(value: str, default=(0, 200, 255)) -> tuple[int, int, int]:
+    value = (value or "").strip().lstrip("#")
+    if len(value) != 6:
+        return default
+    try:
+        return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return default
+
+
 def _print_ports(stream=sys.stdout) -> None:
     try:
         from serial.tools import list_ports
@@ -176,6 +186,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="build frames without opening the port")
     parser.add_argument("--list", action="store_true", help="list patterns and exit")
     parser.add_argument("--list-ports", action="store_true", help="list serial ports and exit")
+    parser.add_argument("--animation", help="play a folder animation instead of a pattern (e.g. idle)")
+    parser.add_argument(
+        "--sprites-dir",
+        default="",
+        help="sprites directory (default: display/sprites)",
+    )
+    parser.add_argument("--accent", default="#00c8ff", help="accent color for accent-tinted animations")
+    parser.add_argument("--list-animations", action="store_true", help="list loaded animations and exit")
     args = parser.parse_args(argv)
 
     if args.list:
@@ -185,6 +203,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_ports:
         _print_ports()
         return 0
+
+    library = None
+    if args.animation or args.list_animations:
+        from .animations import SpriteLibrary
+
+        library = SpriteLibrary(args.sprites_dir or None)
+        if args.list_animations:
+            states = library.states()
+            print("animations:", ", ".join(states) if states else "none")
+            for name, info in library.summary().items():
+                print(f"  {name}: {info['frames']} frames, {info['fps']} fps, accent={info['accent']}")
+            return 0
+        if not library.has(args.animation):
+            loaded = ", ".join(library.states()) or "none"
+            print(f"no animation '{args.animation}' in {library.root} (loaded: {loaded})", file=sys.stderr)
+            return 2
 
     if not args.port and not args.dry_run:
         parser.error("--port is required (or set SERIAL_PORT)")
@@ -199,8 +233,18 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     sent = 0
 
-    print(f"pattern={args.pattern} target={args.port or 'dry-run'} baud={args.baud}")
-    if args.pattern == "corners":
+    if library is not None:
+        info = library.summary()[args.animation]
+        print(
+            f"animation={args.animation} ({info['frames']} frames, {info['fps']} fps) "
+            f"target={args.port or 'dry-run'} baud={args.baud}"
+        )
+        print(f"expect: the {args.animation} folder played on the panel")
+    else:
+        print(f"pattern={args.pattern} target={args.port or 'dry-run'} baud={args.baud}")
+    if library is not None:
+        pass
+    elif args.pattern == "corners":
         print("expect: red top-left, green top-right, blue bottom-left, white bottom-right")
     elif args.pattern == "lines":
         print("expect: straight vertical lines at x=2 and x=13 (zigzag = wrong SERPENTINE)")
@@ -214,8 +258,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         while True:
             elapsed = time.monotonic() - started
-            tick = int(elapsed) if args.pattern in {"solid", "all"} else 0
-            frame = build(args.pattern, tick)
+            if library is not None:
+                frame = library.frame(args.animation, elapsed, 255, _parse_color(args.accent))
+            else:
+                tick = int(elapsed) if args.pattern in {"solid", "all"} else 0
+                frame = build(args.pattern, tick)
             if link is None:
                 packet = encode_frame(frame)
                 if len(packet) != FRAME_BYTES + 6:

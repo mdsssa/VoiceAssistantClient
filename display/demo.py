@@ -21,28 +21,31 @@ except ImportError as exc:  # pragma: no cover
 SCALE = 16
 FRAME = 16
 
-# name, animation time, level, timer seconds, text, pattern
+# name, animation time, level, timer seconds, text, pattern, timer total
 SHOTS = [
-    ("Idle face", "idle", 0.6, 0.0, 0, "", ""),
-    ("Clock", "idle", 9.0, 0.0, 0, "", ""),
-    ("Listening", "listening", 1.2, 0.55, 0, "", ""),
-    ("Thinking", "thinking", 1.0, 0.0, 0, "", ""),
-    ("Speaking", "speaking", 1.1, 0.7, 0, "", ""),
-    ("Timer", "timer", 1.0, 0.0, 125, "", ""),
-    ("Error", "error", 1.0, 0.0, 0, "", ""),
-    ("Alarm", "alarm", 1.0, 0.0, 0, "", ""),
-    ("Music", "music", 1.0, 0.6, 0, "", ""),
-    ("Bars", "idle", 0.0, 0.0, 0, "", "bars"),
+    ("Idle face", "idle", 0.6, 0.0, 0, "", "", 0),
+    ("Clock", "idle", 9.0, 0.0, 0, "", "", 0),
+    ("Listening", "listening", 1.2, 0.55, 0, "", "", 0),
+    ("Thinking", "thinking", 1.0, 0.0, 0, "", "", 0),
+    ("Speaking", "speaking", 1.1, 0.7, 0, "", "", 0),
+    ("Sand timer", "idle", 1.0, 0.0, 125, "", "", 300),
+    ("Error", "error", 1.0, 0.0, 0, "", "", 0),
+    ("Alarm", "alarm", 1.0, 0.0, 0, "", "", 0),
+    ("Music", "music", 1.0, 0.6, 0, "", "", 0),
+    ("Bars", "idle", 0.0, 0.0, 0, "", "bars", 0),
 ]
 
 
-def _image(state: str, t: float, level: float, timer: int, text: str, pattern: str) -> Image.Image:
+def _image(
+    state: str, t: float, level: float, timer: int, text: str, pattern: str, total: int = 0
+) -> Image.Image:
     frame = scenes.render_frame(
         state=state,
         t=t,
         level=level,
         text=text,
         timer_seconds=timer,
+        timer_total=total,
         pattern=pattern,
     )
     return Image.frombytes("RGB", (FRAME, FRAME), frame).resize(
@@ -58,8 +61,8 @@ def contact_sheet(path: Path | str = "docs/display-preview.png") -> Path:
     sheet = Image.new("RGB", (cols * cell, rows * (cell + label_height)), (8, 11, 18))
     draw = ImageDraw.Draw(sheet)
 
-    for index, (label, state, t, level, timer, text, pattern) in enumerate(SHOTS):
-        image = _image(state, t, level, timer, text, pattern)
+    for index, (label, state, t, level, timer, text, pattern, total) in enumerate(SHOTS):
+        image = _image(state, t, level, timer, text, pattern, total)
         x = (index % cols) * cell
         y = (index // cols) * (cell + label_height)
         sheet.paste(image, (x, y))
@@ -73,18 +76,18 @@ def contact_sheet(path: Path | str = "docs/display-preview.png") -> Path:
 
 def animated_gif(path: Path | str = "docs/display-preview.gif", fps: int = 12) -> Path:
     sequence = [
-        ("idle", 0.0, 0.0, 0, ""),
-        ("listening", 0.0, 0.55, 0, ""),
-        ("thinking", 0.0, 0.0, 0, ""),
-        ("speaking", 0.0, 0.7, 0, ""),
-        ("timer", 0.0, 0.0, 125, ""),
-        ("alarm", 0.0, 0.0, 0, ""),
+        ("idle", 0.0, 0.0, 0, "", 0),
+        ("listening", 0.0, 0.55, 0, "", 0),
+        ("thinking", 0.0, 0.0, 0, "", 0),
+        ("speaking", 0.0, 0.7, 0, "", 0),
+        ("idle", 0.0, 0.0, 125, "", 300),
+        ("alarm", 0.0, 0.0, 0, "", 0),
     ]
     frames = []
-    for state, _, level, timer, text in sequence:
+    for state, _, level, timer, text, total in sequence:
         for frame_index in range(fps * 2):
             t = frame_index / fps
-            image = _image(state, t, level, timer, text, "")
+            image = _image(state, t, level, timer, text, "", total)
             frames.append(image.convert("P", palette=Image.ADAPTIVE, colors=64))
 
     target = Path(path)

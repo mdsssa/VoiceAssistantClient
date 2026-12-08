@@ -397,6 +397,19 @@ orientation, and dead LEDs. Sprite folders keep their own colors.
 - `corners`: red top-left, green top-right, blue bottom-left, white bottom-right;
 - `snake`: a pixel walking the border.
 
+### Timer animation
+
+The countdown is drawn as falling sand: grains drop from the top, the pile grows
+from the bottom row with a small mound in the middle, and when the timer reaches
+zero the whole square is full. The fill is computed from the duration the timer
+was started with, so a 5-minute timer is half full at 2:30.
+
+`timer_watcher.py` refreshes the remaining time every second; the display state
+treats those refreshes as the same timer and keeps the original start time.
+When only the remaining time is known (no duration), the scene falls back to the
+old two-line digits display. The sand screen replaces an `idle` sprite while a
+timer is running.
+
 ### Accent color
 
 Default is cyan (`#00c8ff`). Change it permanently with:

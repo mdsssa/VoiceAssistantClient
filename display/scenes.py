@@ -74,18 +74,58 @@ def clock(c: Canvas, t: float, accent: Color) -> None:
     c.text(f"{now.tm_min:02d}", 4, 9, _dim(accent, 0.4))
 
 
-def timer(c: Canvas, t: float, seconds: float, accent: Color) -> None:
-    seconds = max(0, int(seconds))
-    if seconds >= 3600:
-        top = min(99, seconds // 3600)
-        bottom = (seconds % 3600) // 60
-    else:
-        top = min(99, seconds // 60)
-        bottom = seconds % 60
+def _sand_height(x: int, filled: int) -> int:
+    """Column height of the sand pile: a small mound in the middle."""
+    mound = 1 if 0 < filled < 16 and abs(x - 7.5) <= 2.5 else 0
+    return min(16, filled + mound)
 
-    c.rect(0, 0, 16, 16, _dim(accent, 0.25), fill=False)
-    c.text(f"{top:02d}", 4, 1, accent)
-    c.text(f"{bottom:02d}", 4, 9, _dim(accent, 0.45))
+
+def timer(c: Canvas, t: float, seconds: float, accent: Color, total: float = 0) -> None:
+    """Sand timer: grains fall onto a pile that fills the square by the end.
+
+    ``total`` is the duration the timer was started with, ``seconds`` the time
+    left. Without ``total`` (an unknown deadline) the fallback is the old digits
+    display, and a finished timer (0 seconds left) shows a full square.
+    """
+    seconds = max(0, int(seconds))
+    if total <= 0 and seconds > 0:
+        if seconds >= 3600:
+            top = min(99, seconds // 3600)
+            bottom = (seconds % 3600) // 60
+        else:
+            top = min(99, seconds // 60)
+            bottom = seconds % 60
+
+        c.rect(0, 0, 16, 16, _dim(accent, 0.25), fill=False)
+        c.text(f"{top:02d}", 4, 1, accent)
+        c.text(f"{bottom:02d}", 4, 9, _dim(accent, 0.45))
+        return
+
+    progress = 1.0 if total <= 0 else 1.0 - seconds / total
+    progress = max(0.0, min(1.0, progress))
+    filled = min(16, int(round(progress * 16)))
+
+    # The pile: grainy texture, slightly mounded in the middle.
+    for x in range(16):
+        height = _sand_height(x, filled)
+        for y in range(16 - height, 16):
+            grain = ((x * 73856093) ^ (y * 19349663)) & 0xFF
+            c.set(x, y, _dim(accent, 0.30 + 0.40 * (grain / 255.0)))
+        if 0 < height < 16:
+            c.set(x, 16 - height, _dim(accent, 0.9))
+
+    # Falling grains: they stop at the pile surface of their column.
+    if filled < 16:
+        for i, base_x in enumerate((3, 6, 9, 12)):
+            surface = 16 - _sand_height(base_x, filled)
+            if surface <= 0:
+                continue
+            phase = (t * 1.3 + i * 0.27) % 1.0
+            y = int(phase * surface)
+            if y >= surface:
+                continue
+            sway = 1 if math.sin(t * 3.0 + i * 1.7) > 0.6 else 0
+            c.set(min(15, base_x + sway), y, accent)
 
 
 def listening(c: Canvas, t: float, level: float, accent: Color) -> None:
@@ -202,6 +242,7 @@ def render_frame(
     text: str = "",
     text_color: Color | None = None,
     timer_seconds: float = 0,
+    timer_total: float = 0,
     brightness: int = 255,
     pattern: str = "",
     accent: Color = DEFAULT_ACCENT,
@@ -216,8 +257,8 @@ def render_frame(
     elif text:
         scrolling_text(c, text, t, text_color)
     elif state == "idle":
-        if timer_seconds > 0:
-            timer(c, t, timer_seconds, accent)
+        if timer_seconds > 0 or timer_total > 0:
+            timer(c, t, timer_seconds, accent, timer_total)
         elif int(t) % 12 < 8:
             idle(c, t, accent)
         else:
@@ -231,7 +272,7 @@ def render_frame(
     elif state == "error":
         error(c, t, accent)
     elif state == "timer":
-        timer(c, t, timer_seconds, accent)
+        timer(c, t, timer_seconds, accent, timer_total)
     elif state == "alarm":
         alarm(c, t, accent)
     elif state == "music":

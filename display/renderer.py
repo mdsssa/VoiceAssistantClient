@@ -69,9 +69,16 @@ class DisplayState:
     def set_timer(self, seconds: float) -> None:
         with self._lock:
             seconds = max(0, int(seconds))
+            now = time.monotonic()
+            new_end = now + seconds
+            # timer_watcher refreshes the remaining time every second; treat a
+            # close deadline as the same timer so the progress bar keeps its start.
+            if seconds and self._timer_end and abs(new_end - self._timer_end) <= 3.0:
+                self.last_event = now
+                return
             self._timer_total = seconds
-            self._timer_end = time.monotonic() + seconds if seconds else 0.0
-            self.last_event = time.monotonic()
+            self._timer_end = new_end if seconds else 0.0
+            self.last_event = now
 
     def timer_seconds(self) -> int:
         with self._lock:
@@ -103,6 +110,7 @@ class DisplayState:
                 "text_color": self.text_color,
                 "pattern": self.pattern,
                 "timer": self.timer_seconds(),
+                "timer_total": self._timer_total,
             }
 
     def reset(self) -> None:
@@ -136,6 +144,7 @@ class Renderer:
             "brightness": 255,
             "accent": DEFAULT_ACCENT,
             "timer": 0,
+            "timer_total": 0,
             "pattern": "",
             "fps": 0,
             "wled": ddp is not None,
@@ -223,6 +232,7 @@ class Renderer:
                         text=meta["text"],
                         text_color=meta["text_color"],
                         timer_seconds=meta["timer"],
+                        timer_total=meta.get("timer_total", 0),
                         brightness=meta["brightness"],
                         pattern=meta["pattern"],
                         accent=meta["accent"],
@@ -254,6 +264,7 @@ class Renderer:
                     "brightness": meta["brightness"],
                     "accent": meta["accent"],
                     "timer": meta["timer"],
+                    "timer_total": meta["timer_total"],
                     "pattern": meta["pattern"],
                     "fps": round(self._fps, 1),
                     "wled": self.ddp is not None,

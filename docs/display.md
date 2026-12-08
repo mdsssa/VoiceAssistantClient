@@ -201,6 +201,7 @@ python -m display.panel_test --port /dev/ttyUSB0 --pattern all --seconds 20
 | `face` | the real idle scene -> accent color on hardware |
 | `solid` | red, green, blue, white, off once per second |
 | `--animation idle` | the actual PNG folder from `display/sprites/`, shown as drawn |
+| `--timer 60` | live sand countdown: pile grows from the bottom, full at zero |
 
 Play a sprite folder exactly as the daemon does, without Flask:
 
@@ -212,6 +213,12 @@ python3 -m display.panel_test --list-animations
 
 `--list-animations` prints every loaded folder with frame count and fps, which is
 the quickest way to check that your own folder was picked up.
+
+Check the timer scene on hardware without the daemon:
+
+```bash
+python3 -m display.panel_test --port /dev/cu.usbserial-110 --timer 60
+```
 
 `--dry-run` builds and checks the packets without opening a port.
 

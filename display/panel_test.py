@@ -177,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="list patterns and exit")
     parser.add_argument("--list-ports", action="store_true", help="list serial ports and exit")
     parser.add_argument("--animation", help="play a folder animation instead of a pattern (e.g. idle)")
+    parser.add_argument("--timer", type=float, default=0, help="run the sand countdown for N seconds")
     parser.add_argument(
         "--sprites-dir",
         default="",
@@ -222,7 +223,10 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     sent = 0
 
-    if library is not None:
+    if args.timer > 0 and library is None:
+        print(f"sand timer {args.timer:g}s target={args.port or 'dry-run'} baud={args.baud}")
+        print("expect: falling sand, the pile fills the square, full at zero")
+    elif library is not None:
         info = library.summary()[args.animation]
         print(
             f"animation={args.animation} ({info['frames']} frames, {info['fps']} fps) "
@@ -231,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"expect: the {args.animation} folder played on the panel")
     else:
         print(f"pattern={args.pattern} target={args.port or 'dry-run'} baud={args.baud}")
-    if library is not None:
+    if library is not None or args.timer > 0:
         pass
     elif args.pattern == "corners":
         print("expect: red top-left, green top-right, blue bottom-left, white bottom-right")
@@ -249,6 +253,16 @@ def main(argv: list[str] | None = None) -> int:
             elapsed = time.monotonic() - started
             if library is not None:
                 frame = library.frame(args.animation, elapsed, 255)
+            elif args.timer > 0:
+                from . import scenes
+
+                remaining = max(0.0, args.timer - elapsed)
+                frame = scenes.render_frame(
+                    state="idle",
+                    t=elapsed,
+                    timer_seconds=remaining,
+                    timer_total=args.timer,
+                )
             else:
                 tick = int(elapsed) if args.pattern in {"solid", "all"} else 0
                 frame = build(args.pattern, tick)
@@ -270,6 +284,8 @@ def main(argv: list[str] | None = None) -> int:
                     link.close()
                     return 2
             sent += 1
+            if args.timer > 0 and elapsed >= args.timer:
+                break
             if args.seconds and elapsed >= args.seconds:
                 break
             time.sleep(period)

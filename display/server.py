@@ -206,8 +206,11 @@ def main() -> None:
     port = int(os.environ.get("DISPLAY_PORT", "8090"))
     wled = app.config.get("WLED_HOST") or ""
     serial_port = app.config.get("SERIAL_PORT") or ""
-    shown_host = host if host not in ("0.0.0.0", "::") else "<mini-pc>"
-    print(f"Kera display preview: http://{shown_host}:{port}")
+    print(f"Kera display preview: http://127.0.0.1:{port} (this machine)")
+    if host in ("0.0.0.0", "::"):
+        print(f"                      http://<mini-pc>:{port} (LAN)")
+    else:
+        print(f"                      http://{host}:{port}")
     print(f"WLED DDP target: {wled or 'disabled'}")
     print(f"USB serial target: {serial_port or 'disabled'}")
     app.run(host=host, port=port, threaded=True)

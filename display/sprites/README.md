@@ -43,7 +43,7 @@ Known states: `idle`, `listening`, `thinking`, `speaking`, `error`, `timer`,
 ## Colors
 
 Frames are shown exactly as drawn. The shipped set was exported from `scenes.py`
-with the default cyan accent baked in, so changing `DISPLAY_ACCENT` affects only
+with the default white accent baked in, so changing `DISPLAY_ACCENT` affects only
 the built-in scenes, not these folders. Regenerate them if you want a different
 default color, or just draw your own frames in whatever color you like.
 

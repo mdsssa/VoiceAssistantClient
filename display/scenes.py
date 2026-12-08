@@ -14,7 +14,7 @@ import time
 
 from .canvas import BLACK, Canvas, Color
 
-DEFAULT_ACCENT: Color = (0, 200, 255)
+DEFAULT_ACCENT: Color = (255, 255, 255)
 
 # Test patterns are diagnostic and intentionally use real RGB so the color
 # order of the panel can be checked. The normal scenes never do.

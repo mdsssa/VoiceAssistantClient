@@ -419,7 +419,7 @@ timer is running.
 
 ### Accent color
 
-Default is cyan (`#00c8ff`). Change it permanently with:
+Default is white (`#ffffff`). Change it permanently with:
 
 ```bash
 DISPLAY_ACCENT=#ff8800 python -m display.server
@@ -446,7 +446,7 @@ python -m display.demo
 |---|---|---|---|
 | POST | `/api/state` | `{"state":"listening"}` | Set a state |
 | POST | `/api/level` | `{"level":0.6}` | Audio level |
-| POST | `/api/text` | `{"text":"TIMER 5:00","color":"#00c8ff"}` | Scrolling text; color optional |
+| POST | `/api/text` | `{"text":"TIMER 5:00","color":"#ffffff"}` | Scrolling text; color optional |
 | POST | `/api/timer` | `{"seconds":300}` | Countdown shown in idle |
 | POST | `/api/brightness` | `{"value":128}` | Frame brightness |
 | POST | `/api/accent` | `{"color":"#ff8800"}` | Set the accent color |

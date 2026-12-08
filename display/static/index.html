@@ -162,7 +162,7 @@
         <input id="brightness" type="range" min="0" max="255" value="255">
       </label>
       <label>Accent
-        <input id="accent" type="color" value="#00c8ff">
+        <input id="accent" type="color" value="#ffffff">
       </label>
       <div class="row">
         <label style="flex:1">Timer (s)
@@ -285,7 +285,7 @@
 
   document.getElementById("sendText").addEventListener("click", () => {
     const text = document.getElementById("textInput").value.trim();
-    if (text) post("/api/text", { text, color: "#00c8ff" });
+    if (text) post("/api/text", { text, color: "#ffffff" });
   });
 
   document.querySelectorAll("#patterns button").forEach((button) => {

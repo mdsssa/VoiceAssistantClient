@@ -46,7 +46,7 @@ processes, so microphone dependencies and server dependencies do not get mixed t
         +------+-------+
                | launches main.py --single-turn
                v
-microphone --> VAD --> main.py --HTTP--> sstServer.py :8001 (faster-whisper, ru)
+microphone --> VAD --> main.py --HTTP--> sttServer.py :8001 (faster-whisper, ru)
                         |
                         +--> LLM (Groq API or local :8002)
                         |        ^
@@ -66,7 +66,7 @@ Separate processes:
 
 | Process | Port | Purpose |
 |---|---|---|
-| `sstServer.py` | `8001` | Speech recognition (faster-whisper `small`, `int8`, language `ru`) |
+| `sttServer.py` | `8001` | Speech recognition (faster-whisper `small`, `int8`, language `ru`) |
 | LLM | `8002` | Local model when `LLM_PROVIDER=local` |
 | `ttsServer.py` | `8003` | Speech synthesis (Silero `v4_ru` + `v3_en`) |
 | `timer_watcher.py` | - | Watches timers and announces them |
@@ -90,7 +90,7 @@ Separate processes:
 | [timers.py](timers.py) | Timer and alarm storage |
 | [timer_watcher.py](timer_watcher.py) | Announces expired timers and alarms |
 | [telegrambot.py](telegrambot.py) | Telegram bot |
-| [sstServer.py](sstServer.py) | Flask + faster-whisper, `:8001` |
+| [sttServer.py](sttServer.py) | Flask + faster-whisper, `:8001` |
 | [ttsServer.py](ttsServer.py) | Flask + Silero, `:8003` |
 | [testmic.py](testmic.py) | Prints microphone level - useful for tuning the VAD threshold |
 | [deploy/kaira.sh](deploy/kaira.sh) | Checks/restarts systemd services and installs the display unit |
@@ -181,7 +181,7 @@ Run each item in its own terminal.
 
 ```bash
 # 1. Speech recognition
-python sstServer.py                  # :8001
+python sttServer.py                  # :8001
 
 # 2. Speech synthesis
 python ttsServer.py                  # :8003

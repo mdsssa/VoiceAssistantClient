@@ -73,7 +73,7 @@ env_value() {
 check_files() {
   section "Project files: $ROOT"
   local f
-  for f in main.py wakeword.py timer_watcher.py telegrambot.py sstServer.py ttsServer.py \
+  for f in main.py wakeword.py timer_watcher.py telegrambot.py sttServer.py ttsServer.py \
            audio.py prompts.py tools.py spotifyConnect.py kera.onnx \
            sounds/readyToListenV2.mp3 sounds/listeningEndV2.mp3; do
     if [ -e "$ROOT/$f" ]; then ok "$f"; else bad "missing $f"; fi

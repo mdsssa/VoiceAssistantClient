@@ -73,8 +73,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SOUND_LISTENING_START = os.path.join(BASE_DIR, "sounds", "readyToListenV2.mp3")
 SOUND_LISTENING_END = os.path.join(BASE_DIR, "sounds", "listeningEndV2.mp3")
 
-# Сколько последних сообщений (без учёта system) держим в контексте.
-# Не даёт истории расти бесконечно и тащить за собой мусор/галлюцинации.
+
 HISTORY_LIMIT = 30
 
 

@@ -17,7 +17,7 @@ pyserial
 # --- 16x16 display sprite animations (PNG frames) ---
 pillow
 
-# --- servers (sstServer.py, ttsServer.py) ---
+# --- servers (sttServer.py, ttsServer.py) ---
 Flask
 faster-whisper
 torch

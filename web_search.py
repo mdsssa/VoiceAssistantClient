@@ -1,17 +1,28 @@
+import time
+
 from ddgs import DDGS
 
 
-def web_search(query: str, max_results: int = 4) -> str:
+def web_search(query: str, max_results: int = 5) -> str:
     """Возвращает короткую сводку результатов поиска в виде текста для модели."""
-    try:
-        results = DDGS().text(
-            query,
-            region="ru-ru",
-            safesearch="moderate",
-            max_results=max_results,
-        )
-    except Exception as e:  # DDG нестабилен: лимиты, таймауты, смена вёрстки
-        return f"Поиск не удался: {e}"
+    results = None
+    last_error = ""
+    for attempt in range(3):
+        try:
+            results = DDGS().text(
+                query,
+                region="ru-ru",
+                safesearch="moderate",
+                max_results=max_results,
+            )
+            if results:
+                break
+        except Exception as e:  # DDG нестабилен: лимиты, таймауты, смена вёрстки
+            last_error = str(e)
+            time.sleep(1 + attempt)
+
+    if results is None:
+        return f"Поиск не удался: {last_error or 'нет ответа'}"
 
     if not results:
         return "Ничего не найдено."
@@ -20,8 +31,8 @@ def web_search(query: str, max_results: int = 4) -> str:
     for i, r in enumerate(results, 1):
         title = (r.get("title") or "").strip()
         body = (r.get("body") or "").strip()
-        if len(body) > 300:
-            body = body[:300].rsplit(" ", 1)[0] + "…"
+        if len(body) > 350:
+            body = body[:350].rsplit(" ", 1)[0] + "…"
         lines.append(f"{i}. {title}: {body}")
     return "\n".join(lines)
 

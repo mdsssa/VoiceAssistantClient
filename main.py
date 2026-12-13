@@ -1,7 +1,9 @@
 import argparse
 import json
 import os
+import re
 import tempfile
+from datetime import datetime
 
 import numpy as np
 import requests
@@ -61,7 +63,7 @@ SAMPLE_RATE = 16000
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "local")
 if LLM_PROVIDER == "groq":
     LLM_URL = "https://api.groq.com/openai/v1/chat/completions"
-    LLM_MODEL = "openai/gpt-oss-20b"
+    LLM_MODEL = "openai/gpt-oss-120b"
     LLM_HEADERS = {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"}
 else:
     LLM_URL = os.environ.get("LOCAL_LLM_URL", f"http://{SERVER}:8002/v1/chat/completions")
@@ -169,29 +171,63 @@ def _chat(messages, max_tokens) -> dict:
     return data.get("message") or {"content": "Произошла неизвестная ошибка"}
 
 
+MONTHS_RU = (
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+
+
+def _stamp_system(history) -> None:
+    """Добавляет к системному промпту текущую дату и время."""
+    if not history or history[0].get("role") != "system":
+        return
+    base = re.sub(r"\n\nСейчас .*$", "", history[0]["content"], flags=re.S)
+    now = datetime.now()
+    history[0]["content"] = base + (
+        f"\n\nСейчас {now.day} {MONTHS_RU[now.month - 1]} {now.year}, {now:%H:%M} по Томску (UTC+7). "
+        "Учитывай актуальность данных: для свежих фактов используй web_search."
+    )
+
+
+def _run_tool(call) -> str:
+    fn_name = call["function"]["name"]
+    try:
+        fn_args = json.loads(call["function"]["arguments"] or "{}")
+        return str(AVAILABLE_FUNCTIONS[fn_name](**fn_args))
+    except Exception as e:
+        return f"Ошибка при вызове {fn_name}: {e}"
+
+
 def ask_llm(text, history) -> str:
+    _stamp_system(history)
     history.append({"role": "user", "content": text})
     history[:] = trim_history(history)
 
-    message = _chat(history, 300)
-    if message.get("tool_calls"):
+    message: dict = {}
+    # До трёх раундов инструментов: поиск, потом уточнение, потом ответ.
+    for _ in range(3):
+        message = _chat(history, 300)
+        calls = message.get("tool_calls") or []
+        if not calls:
+            break
         history.append(message)
-        for call in message["tool_calls"]:
-            fn_name = call["function"]["name"]
-            try:
-                fn_args = json.loads(call["function"]["arguments"] or "{}")
-                result = AVAILABLE_FUNCTIONS[fn_name](**fn_args)
-            except Exception as e:
-                result = f"Ошибка при вызове {fn_name}: {e}"
+        for call in calls:
             history.append({
                 "role": "tool",
                 "tool_call_id": call["id"],
-                "content": str(result),
+                "content": _run_tool(call),
             })
+    else:
+        # Модель зациклилась на инструментах — просим финальный ответ.
+        message = _chat(history, 300)
 
-        message = _chat(history, 150)
-
-    reply = (message.get("content") or "").replace("Celsius", "")
+    reply = (message.get("content") or "").strip().replace("Celsius", "")
+    if not reply:
+        reminder = {"role": "user", "content": "Дай финальный ответ пользователю, кратко и по-русски."}
+        extra = _chat(history + [reminder], 300)
+        reply = (extra.get("content") or "").strip().replace("Celsius", "")
+    if not reply:
+        reply = "Не смогла ответить, попробуй переформулировать."
     history.append({"role": "assistant", "content": reply})
     print(message)
     return reply

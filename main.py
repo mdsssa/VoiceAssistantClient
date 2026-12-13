@@ -228,13 +228,20 @@ def _dedup_reply(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
+MAX_TOOL_CHARS = 1500
+
+
 def _run_tool(call) -> str:
     fn_name = call["function"]["name"]
     try:
         fn_args = json.loads(call["function"]["arguments"] or "{}")
-        return str(AVAILABLE_FUNCTIONS[fn_name](**fn_args))
+        result = str(AVAILABLE_FUNCTIONS[fn_name](**fn_args))
     except Exception as e:
         return f"Ошибка при вызове {fn_name}: {e}"
+    # Длинный результат поиска раздувает контекст и валит локальную модель.
+    if len(result) > MAX_TOOL_CHARS:
+        result = result[:MAX_TOOL_CHARS].rsplit(" ", 1)[0] + "…"
+    return result
 
 
 SEARCH_HINTS = re.compile(
@@ -303,8 +310,10 @@ def ask_llm(text, history) -> str:
         message = _chat(history, 300)
         reply = (message.get("content") or "").strip().replace("Celsius", "")
     if reply == "Произошла неизвестная ошибка":
-        # Сервер мог отклонить tools/tool-сообщения — пробуем простой запрос.
-        message = _chat(history, 300, use_tools=False)
+        # Сервер мог отклонить tools/tool-сообщения или контекст переполнился.
+        # Пробуем короткий запрос без инструментов.
+        short = [history[0]] + [m for m in history[1:] if m.get("role") == "user"][-2:]
+        message = _chat(short, 200, use_tools=False)
         reply = (message.get("content") or "").strip().replace("Celsius", "")
     if not reply:
         reminder = {"role": "user", "content": "Дай финальный ответ пользователю, кратко и по-русски."}

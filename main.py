@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 from datetime import datetime
+from difflib import SequenceMatcher
 
 import numpy as np
 import requests
@@ -189,6 +190,33 @@ def _stamp_system(history) -> None:
     )
 
 
+SENTENCE_SPLIT = re.compile(r"(?<=[.!?])(?=\s|[А-ЯA-ZЁ]|$)")
+
+
+def _dedup_reply(text: str) -> str:
+    """Убирает повтор одного и того же блока предложений (типичный сбой малой модели)."""
+    if not text:
+        return text
+    sentences = [s for s in SENTENCE_SPLIT.split(text) if s and s.strip()]
+    n = len(sentences)
+    for start in range(n):
+        max_len = (n - start) // 2
+        for length in range(max_len, 0, -1):
+            first = " ".join(s.strip() for s in sentences[start:start + length])
+            second = " ".join(s.strip() for s in sentences[start + length:start + 2 * length])
+            if not first:
+                continue
+            if first == second or (
+                len(first) > 40 and SequenceMatcher(None, first, second).ratio() >= 0.85
+            ):
+                text = " ".join(sentences[:start + length]).strip()
+                break
+        else:
+            continue
+        break
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
 def _run_tool(call) -> str:
     fn_name = call["function"]["name"]
     try:
@@ -269,6 +297,7 @@ def ask_llm(text, history) -> str:
         reply = (extra.get("content") or "").strip().replace("Celsius", "")
     if not reply:
         reply = "Не смогла ответить, попробуй переформулировать."
+    reply = _dedup_reply(reply)
     history.append({"role": "assistant", "content": reply})
     print(message)
     return reply

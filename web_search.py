@@ -28,12 +28,17 @@ def web_search(query: str, max_results: int = 5) -> str:
         return "Ничего не найдено."
 
     lines = []
-    for i, r in enumerate(results, 1):
+    seen = set()
+    for r in results:
         title = (r.get("title") or "").strip()
         body = (r.get("body") or "").strip()
+        key = (title + " " + body[:120]).lower()
+        if key in seen:
+            continue
+        seen.add(key)
         if len(body) > 350:
             body = body[:350].rsplit(" ", 1)[0] + "…"
-        lines.append(f"{i}. {title}: {body}")
+        lines.append(f"{len(lines) + 1}. {title}: {body}")
     return "\n".join(lines)
 
 

@@ -139,29 +139,40 @@ def transcribe(audio) -> str:
 
 
 def trim_history(history):
-    """Оставляет system-сообщение + последние HISTORY_LIMIT сообщений."""
+    """Оставляет system-сообщение + последние HISTORY_LIMIT сообщений.
+
+    Срез не должен начинаться с tool-сообщения: иначе получается «tool без
+    tool_call», и некоторые LLM-серверы отвечают ошибкой.
+    """
     system = history[0]
     rest = history[1:]
     if len(rest) > HISTORY_LIMIT:
         rest = rest[-HISTORY_LIMIT:]
+    while rest and rest[0].get("role") != "user":
+        rest.pop(0)
     return [system] + rest
 
 
-def _build_payload(messages, max_tokens) -> dict:
+def _build_payload(messages, max_tokens, use_tools=True) -> dict:
     payload = {
         "messages": messages,
-        "tools": tools,
         "temperature": 0.1,
         "max_tokens": max_tokens,
     }
+    if use_tools:
+        payload["tools"] = tools
     if LLM_MODEL:
         payload["model"] = LLM_MODEL
     return payload
 
 
-def _chat(messages, max_tokens) -> dict:
+def _chat(messages, max_tokens, use_tools=True) -> dict:
     """Один запрос к LLM. Всегда возвращает message, даже если ответ странный."""
-    r = requests.post(LLM_URL, headers=LLM_HEADERS, json=_build_payload(messages, max_tokens))
+    r = requests.post(
+        LLM_URL,
+        headers=LLM_HEADERS,
+        json=_build_payload(messages, max_tokens, use_tools),
+    )
     print(f"DEBUG LLM raw response: {r.status_code} {r.text}")
     try:
         data = r.json()
@@ -290,6 +301,10 @@ def ask_llm(text, history) -> str:
     if extra and reply == "Произошла неизвестная ошибка":
         # Локальный сервер мог не принять лишнее system-сообщение — отвечаем без него.
         message = _chat(history, 300)
+        reply = (message.get("content") or "").strip().replace("Celsius", "")
+    if reply == "Произошла неизвестная ошибка":
+        # Сервер мог отклонить tools/tool-сообщения — пробуем простой запрос.
+        message = _chat(history, 300, use_tools=False)
         reply = (message.get("content") or "").strip().replace("Celsius", "")
     if not reply:
         reminder = {"role": "user", "content": "Дай финальный ответ пользователю, кратко и по-русски."}

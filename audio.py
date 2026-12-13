@@ -17,16 +17,35 @@ TTS_URL = os.environ.get("TTS_URL", "http://localhost:8003/synthesize")
 
 
 def _players(path):
-    """Плееры по очереди: aplay может не найти выход, paplay/pw-play идут через Pulse."""
+    """Внешние плееры по очереди: aplay ходит через ALSA и часто не видит Pulse."""
     if IS_MAC:
         return [["afplay", path]]
     if path.endswith(".mp3"):
         return [["mpg123", "-q", path]]
-    return [["aplay", "-q", path], ["paplay", path], ["pw-play", path]]
+    return [["paplay", path], ["pw-play", path], ["aplay", "-q", path]]
+
+
+def _play_wav_native(path):
+    """WAV через PortAudio — тот же путь, которым работает микрофон."""
+    try:
+        import sounddevice as sd
+        import soundfile as sf
+    except Exception:
+        return False
+    try:
+        data, rate = sf.read(path, dtype="float32")
+        sd.play(data, rate)
+        sd.wait()
+        return True
+    except Exception as e:
+        print(f"[play] sounddevice failed: {e}")
+        return False
 
 
 def play_sound(path, blocking=True):
     """Проигрывает файл, пробуя плееры по очереди, и логирует причину тишины."""
+    if blocking and not IS_MAC and path.endswith(".wav") and _play_wav_native(path):
+        return True
     for cmd in _players(path):
         if shutil.which(cmd[0]) is None:
             continue

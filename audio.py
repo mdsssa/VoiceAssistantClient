@@ -3,6 +3,7 @@
 
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 
@@ -15,18 +16,33 @@ IS_MAC = platform.system() == "Darwin"
 TTS_URL = os.environ.get("TTS_URL", "http://localhost:8003/synthesize")
 
 
-def play_sound(path, blocking=True):
-    """mp3 гоняем через mpg123, wav — через aplay; на macOS всё умеет afplay."""
+def _players(path):
+    """Плееры по очереди: aplay может не найти выход, paplay/pw-play идут через Pulse."""
     if IS_MAC:
-        cmd = ["afplay", path]
-    elif path.endswith(".mp3"):
-        cmd = ["mpg123", "-q", path]
-    else:
-        cmd = ["aplay", "-q", path]
-    if blocking:
-        subprocess.run(cmd)
-    else:
-        subprocess.Popen(cmd)
+        return [["afplay", path]]
+    if path.endswith(".mp3"):
+        return [["mpg123", "-q", path]]
+    return [["aplay", "-q", path], ["paplay", path], ["pw-play", path]]
+
+
+def play_sound(path, blocking=True):
+    """Проигрывает файл, пробуя плееры по очереди, и логирует причину тишины."""
+    for cmd in _players(path):
+        if shutil.which(cmd[0]) is None:
+            continue
+        try:
+            if not blocking:
+                subprocess.Popen(cmd)
+                return True
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            if result.returncode == 0:
+                return True
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            print(f"[play] {cmd[0]} failed ({result.returncode}): {detail[-1] if detail else 'no output'}")
+        except Exception as e:
+            print(f"[play] {cmd[0]} error: {e}")
+    print(f"[play] no working player for {os.path.basename(path)}")
+    return False
 
 
 def speak(text):

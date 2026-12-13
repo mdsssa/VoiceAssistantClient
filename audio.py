@@ -10,6 +10,7 @@ import tempfile
 import requests
 
 import spotifyConnect
+from numbers_ru import digits_to_words
 
 
 IS_MAC = platform.system() == "Darwin"
@@ -67,6 +68,7 @@ def play_sound(path, blocking=True):
 def speak(text):
     """Озвучивает текст, на время ставя музыку на паузу.
     Любая ошибка TTS/плеера логируется и не роняет вызывающий процесс."""
+    text = digits_to_words(text)
     was_playing = False
     try:
         was_playing = spotifyConnect.pause_music()

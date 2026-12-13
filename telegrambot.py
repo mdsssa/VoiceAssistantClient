@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 
 import display
 from main import ask_llm
+from numbers_ru import digits_to_words
 from prompts import TELEGRAM_PROMPT
 
 
@@ -26,6 +27,7 @@ def tidy(text: str) -> str:
     if not text:
         return ""
     text = EMOJI_RE.sub("", text)
+    text = digits_to_words(text)
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()

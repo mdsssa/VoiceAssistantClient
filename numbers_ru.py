@@ -70,7 +70,11 @@ def int_to_words(number: int) -> str:
 
 
 def _fraction_words(fraction: str) -> str:
-    return " ".join(ONES_M[int(d)] for d in fraction)
+    # «82,77» читаем как «восемьдесят два точка семьдесят семь»,
+    # но «0,05» — по цифрам, иначе потеряется ведущий ноль.
+    if fraction.startswith("0") or len(fraction) > 3:
+        return " ".join(ONES_M[int(d)] for d in fraction)
+    return int_to_words(int(fraction))
 
 
 def _number_words(raw: str) -> str:
@@ -105,6 +109,7 @@ def digits_to_words(text: str) -> str:
     if not text or not re.search(r"\d", text):
         return text
 
+    text = text.replace("°C", " градусов").replace("°С", " градусов")
     text = re.sub(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)", _time_words, text)
     text = re.sub(r"(?<![\w.])(\d+)\s*%", _percent_words, text)
     text = re.sub(r"(?<![\w.])-?\d+(?:[.,]\d+)?(?![\w])", lambda m: _number_words(m.group(0)), text)

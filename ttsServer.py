@@ -38,7 +38,9 @@ def _load_model(language, speaker):
         language=language,
         speaker=speaker,
     )
-    return model.to(device)
+    # Package-based models (v3/v4/v5) return None from .to(), so move in place.
+    model.to(device)
+    return model
 
 
 model_ru = _load_model('ru', 'v4_ru')
@@ -86,6 +88,8 @@ def synthesize_mixed(text):
                 audio = model_en.apply_tts(text=part, speaker=SPEAKER_EN, sample_rate=SAMPLE_RATE)
             else:
                 audio = model_ru.apply_tts(text=part, speaker=SPEAKER_RU, sample_rate=SAMPLE_RATE)
+            if hasattr(audio, "detach"):
+                audio = audio.detach().cpu()
             audio_parts.append(audio.numpy())
             audio_parts.append(np.zeros(PAUSE_SAMPLES, dtype=np.float32))
         except Exception as e:

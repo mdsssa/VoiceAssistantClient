@@ -198,15 +198,48 @@ def _run_tool(call) -> str:
         return f"Ошибка при вызове {fn_name}: {e}"
 
 
+SEARCH_HINTS = re.compile(
+    r"(новост|курс|цен[аыу]|сколько стоит|что нового|событ|матч|счёт|счет|"
+    r"расписан|релиз|выходит|кто так|что так|пробк|афиш|когда|где купить|"
+    r"сегодня|вчера|завтра|сейчас|стоит ли|какой сейчас)",
+    re.IGNORECASE,
+)
+
+
+def _needs_search(text: str) -> bool:
+    """Запрос явно про свежие данные — ищем в интернете до ответа модели."""
+    if re.search(r"погод|таймер|будильник|включи|поставь|пауза|громче|тише", text, re.I):
+        return False
+    return bool(SEARCH_HINTS.search(text))
+
+
 def ask_llm(text, history) -> str:
     _stamp_system(history)
     history.append({"role": "user", "content": text})
     history[:] = trim_history(history)
 
+    # Для явно «свежих» вопросов подкладываем результаты поиска сразу, чтобы
+    # модель не пыталась отвечать по памяти даже без вызова функции.
+    extra = None
+    if _needs_search(text):
+        try:
+            extra = {
+                "role": "system",
+                "content": (
+                    f"Свежие результаты веб-поиска по запросу «{text}»:\n{web_search(text)}\n"
+                    "Ответь пользователю по этим данным. Если их мало — вызови web_search ещё раз."
+                ),
+            }
+        except Exception as e:
+            print(f"[web_search preload] {e}")
+
     message: dict = {}
     # До трёх раундов инструментов: поиск, потом уточнение, потом ответ.
+    first_call = True
     for _ in range(3):
-        message = _chat(history, 300)
+        messages = history + ([extra] if first_call and extra else [])
+        first_call = False
+        message = _chat(messages, 300)
         calls = message.get("tool_calls") or []
         if not calls:
             break

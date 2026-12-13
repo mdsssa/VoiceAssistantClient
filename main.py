@@ -230,6 +230,7 @@ def ask_llm(text, history) -> str:
                     "Ответь пользователю по этим данным. Если их мало — вызови web_search ещё раз."
                 ),
             }
+            print(f"[web_search preload] {text}: {len(extra['content'])} chars")
         except Exception as e:
             print(f"[web_search preload] {e}")
 
@@ -237,7 +238,10 @@ def ask_llm(text, history) -> str:
     # До трёх раундов инструментов: поиск, потом уточнение, потом ответ.
     first_call = True
     for _ in range(3):
-        messages = history + ([extra] if first_call and extra else [])
+        if first_call and extra:
+            messages = [history[0], extra] + history[1:]
+        else:
+            messages = history
         first_call = False
         message = _chat(messages, 300)
         calls = message.get("tool_calls") or []
@@ -255,6 +259,10 @@ def ask_llm(text, history) -> str:
         message = _chat(history, 300)
 
     reply = (message.get("content") or "").strip().replace("Celsius", "")
+    if extra and reply == "Произошла неизвестная ошибка":
+        # Локальный сервер мог не принять лишнее system-сообщение — отвечаем без него.
+        message = _chat(history, 300)
+        reply = (message.get("content") or "").strip().replace("Celsius", "")
     if not reply:
         reminder = {"role": "user", "content": "Дай финальный ответ пользователю, кратко и по-русски."}
         extra = _chat(history + [reminder], 300)

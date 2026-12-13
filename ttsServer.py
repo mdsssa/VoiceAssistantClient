@@ -10,7 +10,7 @@ ttsServer.py
     python3 ttsServer.py
 """
 
-from flask import Flask, request, send_file
+from flask import Flask, jsonify, request, send_file
 import torch
 import numpy as np
 import io
@@ -92,7 +92,7 @@ def synthesize_mixed(text):
             print(f"[synthesize_mixed] Пропустила кусок '{part}' ({lang}): {e}")
 
     if not audio_parts:
-        return np.zeros(int(0.5 * SAMPLE_RATE), dtype=np.float32)
+        return None
 
     return np.concatenate(audio_parts)
 
@@ -102,6 +102,11 @@ def synthesize():
     text = (request.json or {}).get("text", "")
 
     audio = synthesize_mixed(text)
+    if audio is None:
+        if not text.strip():
+            audio = np.zeros(int(0.5 * SAMPLE_RATE), dtype=np.float32)
+        else:
+            return jsonify({"error": "no audio chunks synthesized, see the server log"}), 500
 
     buf = io.BytesIO()
     sf.write(buf, audio, SAMPLE_RATE, format='WAV')

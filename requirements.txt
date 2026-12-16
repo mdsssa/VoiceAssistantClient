@@ -10,6 +10,7 @@ ddgs
 pyTelegramBotAPI
 onnxruntime
 livekit-wakeword
+webrtcvad-wheels
 
 # --- 16x16 display over USB serial (optional) ---
 pyserial

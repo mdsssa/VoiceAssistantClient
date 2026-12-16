@@ -94,16 +94,34 @@ SOUND_LISTENING_END = os.path.join(BASE_DIR, "sounds", "listeningEndV2.mp3")
 HISTORY_LIMIT = 30
 
 
+def _make_vad():
+    """WebRTC VAD: отличает речь от шума, не завязываясь на громкость."""
+    if os.environ.get("KERA_VAD", "1").strip().lower() in {"0", "false", "no", "off"}:
+        return None
+    try:
+        import webrtcvad
+
+        return webrtcvad.Vad(int(os.environ.get("KERA_VAD_MODE", "2")))
+    except Exception as e:
+        print(f"[record] VAD недоступен, работаю по громкости: {e}")
+        return None
+
+
 def record_until_silence(threshold=800, silence_duration=1.5, max_duration=15):
     """Пишет звук, пока не наступит тишина после того, как человек начал говорить.
-    На время записи ставит Spotify на паузу, чтобы музыка не забивала микрофон
-    и не триггерила VAD как "пользователь говорит"."""
+
+    По умолчанию используется WebRTC VAD: он смотрит на признаки речи, а не
+    только на громкость, поэтому гул, музыка и шум не держат запись открытой.
+    Если webrtcvad не установлен — откат на старую схему по громкости.
+    """
     display.state("listening")
     was_playing = pause_music()
 
+    vad = _make_vad()
+    chunk_size = 480 if vad is not None else 1024  # 30 мс для VAD, 64 мс для громкости
     frames = []
-    chunk_size = 1024
     silence_chunks = 0
+    speech_hits = 0
     silence_limit = int(SAMPLE_RATE / chunk_size * silence_duration)
     max_chunks = int(SAMPLE_RATE / chunk_size * max_duration)
     started_speaking = False
@@ -119,13 +137,27 @@ def record_until_silence(threshold=800, silence_duration=1.5, max_duration=15):
             volume = np.abs(data).mean()
             display.level(min(1.0, volume / 8000.0))
 
-            if volume > threshold:
-                started_speaking = True
-                silence_chunks = 0
-            elif started_speaking:
-                silence_chunks += 1
-                if silence_chunks > silence_limit:
+            if vad is not None:
+                is_speech = vad.is_speech(data.astype(np.int16).tobytes(), SAMPLE_RATE)
+                if is_speech:
+                    speech_hits += 1
+                    silence_chunks = 0
+                else:
+                    speech_hits = 0
+                    if started_speaking:
+                        silence_chunks += 1
+                if not started_speaking and speech_hits >= 3:
+                    started_speaking = True
+                if started_speaking and silence_chunks >= silence_limit:
                     break
+            else:
+                if volume > threshold:
+                    started_speaking = True
+                    silence_chunks = 0
+                elif started_speaking:
+                    silence_chunks += 1
+                    if silence_chunks > silence_limit:
+                        break
     finally:
         stream.stop()
         stream.close()

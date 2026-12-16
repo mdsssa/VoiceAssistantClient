@@ -9,21 +9,26 @@ from collections import deque
 import numpy as np
 import onnxruntime as ort
 from livekit.wakeword import WakeWordModel
+from dotenv import load_dotenv
 
 import display
+
+load_dotenv()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "kera.onnx")
 MODEL_NAME = "kera"
-THRESHOLD = 0.35
-DEBOUNCE = 2.0
+# Можно подкрутить из .env, не трогая код.
+THRESHOLD = float(os.environ.get("KERA_WAKE_THRESHOLD", "0.40"))
+CONFIRM = max(1, int(os.environ.get("KERA_WAKE_CONFIRM", "2")))
+DEBOUNCE = float(os.environ.get("KERA_WAKE_DEBOUNCE", "2.0"))
 
 LINUX_MIC = os.environ.get("KERA_MIC", "default")
 FRAME_SAMPLES = 1280         # 80 мс при 16 кГц, как в WakeWordListener
 FRAME_BYTES = FRAME_SAMPLES * 2
 CHUNK_FRAMES = 25            # ~2 секунды аудио в одном окне
 PREDICT_EVERY = 4            # предсказание не чаще, чем раз в 4 окна
-GATE_RMS = 700               # ниже этого уровня считаем, что в комнате тишина
+GATE_RMS = float(os.environ.get("KERA_WAKE_GATE_RMS", "800"))  # ниже — тишина
 
 IS_MAC = platform.system() == "Darwin"
 MAIN_SCRIPT = os.path.join(BASE_DIR, "main.py")
@@ -55,6 +60,7 @@ def wait_for_wakeword_linux() -> float:
     frames = deque(maxlen=CHUNK_FRAMES)
     rms_hist = deque(maxlen=CHUNK_FRAMES)
     step = 0
+    hits = 0
     try:
         while True:
             buf = proc.stdout.read(FRAME_BYTES)
@@ -75,8 +81,14 @@ def wait_for_wakeword_linux() -> float:
                 continue  # тишина, модель не трогаем
             scores = model.predict(np.concatenate(list(frames)))
             conf = float(scores.get(MODEL_NAME, 0.0))
+            # Одиночный всплеск score на речи из телевизора/музыки — не повод
+            # просыпаться: ждём CONFIRM подряд высоких предсказаний.
             if conf >= THRESHOLD:
-                return conf
+                hits += 1
+                if hits >= CONFIRM:
+                    return conf
+            else:
+                hits = 0
     finally:
         proc.terminate()
         proc.wait()
@@ -120,7 +132,7 @@ async def main_mac():
 
 
 def main_linux():
-    print(f"Жду 'Кэра'... (микрофон {LINUX_MIC})")
+    print(f"Жду 'Кэра'... (микрофон {LINUX_MIC}, threshold={THRESHOLD}, confirm={CONFIRM})")
     display.state("idle")
     while True:
         try:
@@ -129,6 +141,7 @@ def main_linux():
             display.state("listening")
             run_main_script()
             display.state("idle")
+            time.sleep(DEBOUNCE)  # не ловим хвост собственного ответа/музыки
             print("Жду 'Кэра'...")
         except Exception as e:
             print(f"[wakeword error] {e}")

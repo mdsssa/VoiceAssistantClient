@@ -101,13 +101,13 @@ def _make_vad():
     try:
         import webrtcvad
 
-        return webrtcvad.Vad(int(os.environ.get("KERA_VAD_MODE", "2")))
+        return webrtcvad.Vad(int(os.environ.get("KERA_VAD_MODE", "1")))
     except Exception as e:
         print(f"[record] VAD недоступен, работаю по громкости: {e}")
         return None
 
 
-def record_until_silence(threshold=800, silence_duration=1.5, max_duration=15):
+def record_until_silence(threshold=800, silence_duration=None, max_duration=15):
     """Пишет звук, пока не наступит тишина после того, как человек начал говорить.
 
     По умолчанию используется WebRTC VAD: он смотрит на признаки речи, а не
@@ -115,6 +115,8 @@ def record_until_silence(threshold=800, silence_duration=1.5, max_duration=15):
     Если webrtcvad не установлен — откат на старую схему по громкости.
     """
     display.state("listening")
+    if silence_duration is None:
+        silence_duration = float(os.environ.get("KERA_SILENCE", "2.0"))
     was_playing = pause_music()
 
     vad = _make_vad()

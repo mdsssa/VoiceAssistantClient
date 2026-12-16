@@ -19,7 +19,7 @@ import display
 load_dotenv()
 
 STT_URL = os.environ.get("STT_URL", "http://localhost:8001/transcribe")
-WAKE_VERIFY = os.environ.get("KERA_WAKE_VERIFY", "1").strip().lower() not in {"0", "false", "no", "off"}
+WAKE_VERIFY = os.environ.get("KERA_WAKE_VERIFY", "0").strip().lower() not in {"0", "false", "no", "off"}
 WAKE_DUMP = os.environ.get("KERA_WAKE_DUMP", "1").strip().lower() not in {"0", "false", "no", "off"}
 WAKE_RE = re.compile(r"\b(к[эе]ра|к[эе]рра|кейра|кира)\b", re.IGNORECASE)
 

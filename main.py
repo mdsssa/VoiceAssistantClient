@@ -66,6 +66,20 @@ if LLM_PROVIDER == "groq":
     LLM_URL = "https://api.groq.com/openai/v1/chat/completions"
     LLM_MODEL = "openai/gpt-oss-120b"
     LLM_HEADERS = {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"}
+elif LLM_PROVIDER in {"deepseek", "openai", "custom"}:
+    # Любой OpenAI-совместимый API: DeepSeek, GigaChat-прокси, OpenRouter и т.п.
+    default_url = (
+        "https://api.deepseek.com/v1/chat/completions"
+        if LLM_PROVIDER == "deepseek"
+        else ""
+    )
+    LLM_URL = os.environ.get("LLM_URL", "").strip() or default_url
+    LLM_MODEL = os.environ.get("LLM_MODEL", "").strip() or (
+        "deepseek-flash" if LLM_PROVIDER == "deepseek" else None
+    )
+    LLM_HEADERS = {"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"}
+    if not LLM_URL:
+        raise RuntimeError("LLM_PROVIDER=openai/custom требует LLM_URL")
 else:
     LLM_URL = os.environ.get("LOCAL_LLM_URL", f"http://{SERVER}:8002/v1/chat/completions")
     LLM_MODEL = None

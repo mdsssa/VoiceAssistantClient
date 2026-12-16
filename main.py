@@ -210,15 +210,17 @@ MONTHS_RU = (
 )
 
 
-def _stamp_system(history) -> None:
-    """Добавляет к системному промпту текущую дату и время."""
-    if not history or history[0].get("role") != "system":
-        return
-    base = re.sub(r"\n\nСейчас .*$", "", history[0]["content"], flags=re.S)
+def _dated_user(text: str) -> str:
+    """Добавляет к сообщению пользователя текущую дату и время.
+
+    Важно держать системный промпт неизменным: DeepSeek кэширует только
+    совпадающие префиксы, и меняющаяся дата в system ломала бы кэш каждый раз.
+    """
     now = datetime.now()
-    history[0]["content"] = base + (
-        f"\n\nСейчас {now.day} {MONTHS_RU[now.month - 1]} {now.year}, {now:%H:%M} по Томску (UTC+7). "
-        "Учитывай актуальность данных: для свежих фактов используй web_search."
+    return (
+        f"[Сейчас {now.day} {MONTHS_RU[now.month - 1]} {now.year}, {now:%H:%M} по Томску (UTC+7). "
+        "Для свежих фактов используй web_search.]\n"
+        + text
     )
 
 
@@ -281,8 +283,7 @@ def _needs_search(text: str) -> bool:
 
 
 def ask_llm(text, history) -> str:
-    _stamp_system(history)
-    history.append({"role": "user", "content": text})
+    history.append({"role": "user", "content": _dated_user(text)})
     history[:] = trim_history(history)
 
     # Для явно «свежих» вопросов подкладываем результаты поиска сразу, чтобы

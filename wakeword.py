@@ -134,6 +134,7 @@ def wait_for_wakeword_linux() -> float:
             if step % PREDICT_EVERY:
                 continue
             if GATE_RMS and max(rms_hist) < GATE_RMS:
+                hits = 0
                 continue  # тишина, модель не трогаем
             scores = model.predict(np.concatenate(list(frames)))
             conf = float(scores.get(MODEL_NAME, 0.0))

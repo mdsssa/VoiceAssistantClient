@@ -1,9 +1,12 @@
 import asyncio
+import io
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
+import wave
 from collections import deque
 
 import numpy as np
@@ -14,6 +17,11 @@ from dotenv import load_dotenv
 import display
 
 load_dotenv()
+
+STT_URL = os.environ.get("STT_URL", "http://localhost:8001/transcribe")
+WAKE_VERIFY = os.environ.get("KERA_WAKE_VERIFY", "1").strip().lower() not in {"0", "false", "no", "off"}
+WAKE_DUMP = os.environ.get("KERA_WAKE_DUMP", "1").strip().lower() not in {"0", "false", "no", "off"}
+WAKE_RE = re.compile(r"\b(к[эе]ра|к[эе]рра|кейра|кира)\b", re.IGNORECASE)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "kera.onnx")
@@ -54,6 +62,54 @@ def _rms(frame):
     return float(np.sqrt(np.mean(frame.astype(np.float32) ** 2)))
 
 
+def _wav_bytes(samples: np.ndarray) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(samples.tobytes())
+    return buf.getvalue()
+
+
+def _dump_trigger(samples: np.ndarray) -> None:
+    """Сохраняет 2 секунды, на которых сработал вейворд — для разбора ложных."""
+    if not WAKE_DUMP:
+        return
+    try:
+        folder = os.path.join(BASE_DIR, "wake_dumps")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, time.strftime("wake-%Y%m%d-%H%M%S.wav"))
+        with open(path, "wb") as f:
+            f.write(_wav_bytes(samples))
+    except Exception as e:
+        print(f"[wakeword] dump failed: {e}")
+
+
+def _verify_with_stt(samples: np.ndarray) -> bool:
+    """Второй фильтр: прогоняем 2 секунды через STT и ищем «Кэра».
+
+    Вейворд-модель дешёвая и ловит похожие звуки; STT точнее. Если сервер
+    недоступен — не блокируем пробуждение (fail-open).
+    """
+    if not WAKE_VERIFY:
+        return True
+    try:
+        import requests
+
+        r = requests.post(
+            STT_URL,
+            files={"file": ("wake.wav", _wav_bytes(samples), "audio/wav")},
+            timeout=10,
+        )
+        text = (r.json().get("text") or "").strip()
+    except Exception as e:
+        print(f"[wakeword] verify failed, allow: {e}")
+        return True
+    print(f"[wakeword] verify text: {text!r}")
+    return bool(WAKE_RE.search(text))
+
+
 def wait_for_wakeword_linux() -> float:
     model = make_model()
     proc = subprocess.Popen(_arecord_cmd(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -86,7 +142,11 @@ def wait_for_wakeword_linux() -> float:
             if conf >= THRESHOLD:
                 hits += 1
                 if hits >= CONFIRM:
-                    return conf
+                    chunk = np.concatenate(list(frames))
+                    _dump_trigger(chunk)
+                    if _verify_with_stt(chunk):
+                        return conf
+                    hits = 0
             else:
                 hits = 0
     finally:

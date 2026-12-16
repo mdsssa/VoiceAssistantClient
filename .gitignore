@@ -35,6 +35,7 @@ wakeConfig.json
 :memory:.ses
 
 # --- test artifacts and logs ---
+wake_dumps/
 test_tts.wav
 *.log
 

@@ -175,6 +175,13 @@ def _build_payload(messages, max_tokens, use_tools=True) -> dict:
     }
     if use_tools:
         payload["tools"] = tools
+    # DeepSeek по умолчанию думает (thinking=high): это медленно и дорого.
+    # Для голосового ассистента выключаем, если явно не попросили обратное.
+    thinking = os.environ.get("LLM_THINKING", "").strip().lower()
+    if LLM_PROVIDER == "deepseek" and not thinking:
+        thinking = "disabled"
+    if thinking:
+        payload["thinking"] = {"type": thinking}
     if LLM_MODEL:
         payload["model"] = LLM_MODEL
     return payload

@@ -65,13 +65,14 @@ def play_sound(path, blocking=True):
     return False
 
 
-def speak(text):
+def speak(text, pause_spotify=True):
     """Озвучивает текст, на время ставя музыку на паузу.
     Любая ошибка TTS/плеера логируется и не роняет вызывающий процесс."""
     text = digits_to_words(text)
     was_playing = False
     try:
-        was_playing = spotifyConnect.pause_music()
+        if pause_spotify:
+            was_playing = spotifyConnect.pause_music()
 
         r = requests.post(TTS_URL, json={"text": text})
         if not r.ok or not r.content:

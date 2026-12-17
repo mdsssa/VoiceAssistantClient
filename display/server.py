@@ -26,7 +26,7 @@ except Exception:
     pass
 
 from .ddp import DDPSender
-from .netcheck import NetworkMonitor
+from .netcheck import NetworkMonitor, default_check_url
 from .renderer import Renderer, STATES
 from .scenes import DEFAULT_ACCENT
 from .animations import DEFAULT_FPS as SPRITE_FPS, SpriteLibrary
@@ -85,11 +85,7 @@ def create_app() -> Flask:
 
     net_url = os.environ.get("NET_CHECK_URL", "").strip()
     if not net_url:
-        provider = os.environ.get("LLM_PROVIDER", "local").strip().lower()
-        if provider == "deepseek":
-            net_url = "https://api.deepseek.com/v1/models"
-        elif provider == "groq":
-            net_url = "https://api.groq.com/openai/v1/models"
+        net_url = default_check_url(os.environ.get("LLM_PROVIDER", "local"))
     network_monitor = None
     if net_url and os.environ.get("NET_CHECK", "1").strip().lower() not in {"0", "false", "no", "off"}:
         network_monitor = NetworkMonitor(

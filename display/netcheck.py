@@ -12,6 +12,30 @@ import urllib.error
 import urllib.request
 
 
+def default_check_url(provider: str) -> str:
+    """URL для проверки сети по провайдеру LLM."""
+    provider = (provider or "").strip().lower()
+    if provider == "deepseek":
+        return "https://api.deepseek.com/v1/models"
+    if provider == "groq":
+        return "https://api.groq.com/openai/v1/models"
+    return ""
+
+
+def check_url(url: str, timeout: float = 6.0) -> bool:
+    """True, если до сервера есть сеть. Любой HTTP-ответ считается успехом."""
+    request = urllib.request.Request(
+        url, method="GET", headers={"User-Agent": "kera-display"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=max(0.5, float(timeout))):
+            return True
+    except urllib.error.HTTPError:
+        return True  # сервер ответил (401/404 и т.п.) — сеть работает
+    except Exception:
+        return False
+
+
 class NetworkMonitor:
     def __init__(self, url: str, interval: float = 10.0, timeout: float = 3.0, fail_threshold: int = 2):
         self.url = url
@@ -24,17 +48,7 @@ class NetworkMonitor:
         self._thread: threading.Thread | None = None
 
     def probe(self) -> bool:
-        """True, если до сервера есть сеть. Любой HTTP-ответ считается успехом."""
-        request = urllib.request.Request(
-            self.url, method="GET", headers={"User-Agent": "kera-display"}
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout):
-                return True
-        except urllib.error.HTTPError:
-            return True  # сервер ответил (401/404 и т.п.) — сеть работает
-        except Exception:
-            return False
+        return check_url(self.url, self.timeout)
 
     def _run(self, on_change) -> None:
         while not self._stop.is_set():

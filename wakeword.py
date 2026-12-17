@@ -15,8 +15,18 @@ from livekit.wakeword import WakeWordModel
 from dotenv import load_dotenv
 
 import display
+from display.netcheck import check_url, default_check_url
 
 load_dotenv()
+
+NET_CHECK_URL = (
+    os.environ.get("NET_CHECK_URL", "").strip()
+    or default_check_url(os.environ.get("LLM_PROVIDER", "local"))
+)
+NET_CHECK_ENABLED = NET_CHECK_URL and os.environ.get(
+    "NET_CHECK", "1"
+).strip().lower() not in {"0", "false", "no", "off"}
+NET_CHECK_TIMEOUT = float(os.environ.get("NET_CHECK_TIMEOUT", "6"))
 
 STT_URL = os.environ.get("STT_URL", "http://localhost:8001/transcribe")
 WAKE_VERIFY = os.environ.get("KERA_WAKE_VERIFY", "0").strip().lower() not in {"0", "false", "no", "off"}
@@ -165,6 +175,22 @@ async def wait_for_wakeword_mac() -> float:
         return detection.confidence
 
 
+def _say_offline() -> None:
+    """Озвучивает отсутствие интернета, не трогая Spotify."""
+    try:
+        from audio import speak
+
+        speak("Отсутствует подключение к интернету", pause_spotify=False)
+    except Exception as e:
+        print(f"[wakeword] не смогла озвучить offline: {e}")
+
+
+def _network_ok() -> bool:
+    if not NET_CHECK_ENABLED:
+        return True
+    return check_url(NET_CHECK_URL, NET_CHECK_TIMEOUT)
+
+
 def run_main_script():
     try:
         subprocess.run([PYTHON_BIN, MAIN_SCRIPT, "--single-turn"])
@@ -179,6 +205,12 @@ async def main_mac():
         try:
             conf = await wait_for_wakeword_mac()
             print(f"Finaly Heard! (conf={conf:.2f})")
+            if not _network_ok():
+                print("[wakeword] нет сети — сообщаю")
+                await asyncio.to_thread(_say_offline)
+                display.state("idle")
+                await asyncio.sleep(DEBOUNCE)
+                continue
             display.state("listening")
             await asyncio.to_thread(run_main_script)
             display.state("idle")
@@ -199,6 +231,12 @@ def main_linux():
         try:
             conf = wait_for_wakeword_linux()
             print(f"Finaly Heard! (conf={conf:.2f})")
+            if not _network_ok():
+                print("[wakeword] нет сети — сообщаю")
+                _say_offline()
+                display.state("idle")
+                time.sleep(DEBOUNCE)
+                continue
             display.state("listening")
             run_main_script()
             display.state("idle")

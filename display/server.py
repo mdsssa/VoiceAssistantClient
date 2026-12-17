@@ -26,6 +26,7 @@ except Exception:
     pass
 
 from .ddp import DDPSender
+from .netcheck import NetworkMonitor
 from .renderer import Renderer, STATES
 from .scenes import DEFAULT_ACCENT
 from .animations import DEFAULT_FPS as SPRITE_FPS, SpriteLibrary
@@ -81,6 +82,23 @@ def create_app() -> Flask:
     app.config["WLED_HOST"] = wled_host
     app.config["SERIAL_PORT"] = serial_port
     app.config["SPRITES"] = sprites
+
+    net_url = os.environ.get("NET_CHECK_URL", "").strip()
+    if not net_url:
+        provider = os.environ.get("LLM_PROVIDER", "local").strip().lower()
+        if provider == "deepseek":
+            net_url = "https://api.deepseek.com"
+        elif provider == "groq":
+            net_url = "https://api.groq.com"
+    network_monitor = None
+    if net_url and os.environ.get("NET_CHECK", "1").strip().lower() not in {"0", "false", "no", "off"}:
+        network_monitor = NetworkMonitor(
+            net_url,
+            interval=float(os.environ.get("NET_CHECK_INTERVAL", "5")),
+            timeout=float(os.environ.get("NET_CHECK_TIMEOUT", "3")),
+        )
+        network_monitor.start(renderer.state.set_offline)
+    app.config["NET_MONITOR"] = network_monitor
 
     @app.get("/")
     def index():

@@ -404,6 +404,24 @@ orientation, and dead LEDs. Sprite folders keep their own colors.
 - `corners`: red top-left, green top-right, blue bottom-left, white bottom-right;
 - `snake`: a pixel walking the border.
 
+### Offline indicator
+
+The daemon periodically probes the LLM endpoint (for `LLM_PROVIDER=deepseek` it
+is `https://api.deepseek.com`, for `groq` — `https://api.groq.com`). Two failed
+probes in a row switch the display to the `offline` state: a crossed-out Wi-Fi
+icon from `display/sprites/offline_animation/` (or the built-in scene of the same
+name). As soon as a probe succeeds, the previous state comes back.
+
+```text
+NET_CHECK=1
+NET_CHECK_URL=https://api.deepseek.com   # optional override
+NET_CHECK_INTERVAL=5                     # seconds between probes
+NET_CHECK_TIMEOUT=3
+```
+
+`/api/status` reports `state: offline` and `offline: true` while the check is
+failing. Set `NET_CHECK=0` to disable the feature.
+
 ### Timer animation
 
 The countdown is drawn as falling sand: grains drop from the top, the pile grows

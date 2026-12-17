@@ -9,7 +9,7 @@ from . import scenes
 from .canvas import Color
 from .scenes import DEFAULT_ACCENT
 
-STATES = {"idle", "listening", "thinking", "speaking", "error", "timer", "alarm", "music"}
+STATES = {"idle", "listening", "thinking", "speaking", "error", "timer", "alarm", "music", "offline"}
 
 
 class DisplayState:
@@ -28,7 +28,13 @@ class DisplayState:
         self._pattern_until = 0.0
         self._timer_end = 0.0
         self._timer_total = 0
+        self.offline = False
         self.last_event = time.monotonic()
+
+    def set_offline(self, value: bool) -> None:
+        """Флаг «нет сети»: пока он включён, любой статус рисуется как offline."""
+        with self._lock:
+            self.offline = bool(value)
 
     def set_state(self, name: str) -> None:
         name = (name or "idle").lower()
@@ -102,7 +108,8 @@ class DisplayState:
                 self.state = "idle"
 
             return {
-                "state": self.state,
+                "state": "offline" if self.offline else self.state,
+                "offline": self.offline,
                 "level": round(self.level, 3),
                 "brightness": self.brightness,
                 "accent": self.accent,

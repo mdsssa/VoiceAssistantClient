@@ -28,6 +28,7 @@ SHOTS: dict[str, tuple[int, float, bool]] = {
     "error": (6, 1.2, False),
     "alarm": (8, 1.6, False),
     "music": (8, 2.4, True),
+    "offline": (8, 1.6, False),
 }
 
 

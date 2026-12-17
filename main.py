@@ -107,7 +107,7 @@ def _make_vad():
         return None
 
 
-def record_until_silence(threshold=1500, silence_duration=None, max_duration=15):
+def record_until_silence(threshold=800, silence_duration=None, max_duration=15):
     """Пишет звук, пока не наступит тишина после того, как человек начал говорить.
 
     По умолчанию используется WebRTC VAD: он смотрит на признаки речи, а не

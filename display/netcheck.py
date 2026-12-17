@@ -26,7 +26,7 @@ class NetworkMonitor:
     def probe(self) -> bool:
         """True, если до сервера есть сеть. Любой HTTP-ответ считается успехом."""
         request = urllib.request.Request(
-            self.url, method="HEAD", headers={"User-Agent": "kera-display"}
+            self.url, method="GET", headers={"User-Agent": "kera-display"}
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout):

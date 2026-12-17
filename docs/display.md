@@ -407,16 +407,16 @@ orientation, and dead LEDs. Sprite folders keep their own colors.
 ### Offline indicator
 
 The daemon periodically probes the LLM endpoint (for `LLM_PROVIDER=deepseek` it
-is `https://api.deepseek.com`, for `groq` — `https://api.groq.com`). Two failed
+is `https://api.deepseek.com/v1/models`, for `groq` — `https://api.groq.com/openai/v1/models`). Two failed
 probes in a row switch the display to the `offline` state: a crossed-out Wi-Fi
 icon from `display/sprites/offline_animation/` (or the built-in scene of the same
 name). As soon as a probe succeeds, the previous state comes back.
 
 ```text
 NET_CHECK=1
-NET_CHECK_URL=https://api.deepseek.com   # optional override
+NET_CHECK_URL=https://api.deepseek.com/v1/models   # optional override
 NET_CHECK_INTERVAL=5                     # seconds between probes
-NET_CHECK_TIMEOUT=3
+NET_CHECK_TIMEOUT=6
 ```
 
 `/api/status` reports `state: offline` and `offline: true` while the check is

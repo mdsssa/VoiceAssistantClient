@@ -227,16 +227,16 @@ def _pattern(c: Canvas, name: str, t: float) -> None:
 
 
 def offline(c: Canvas, t: float, accent: Color) -> None:
-    """Нет связи с сервером: перечёркнутый Wi-Fi, мигает раз в секунду."""
+    """Нет связи с сервером: перечёркнутый Wi-Fi из трёх дуг, мигает раз в секунду."""
     blink = int(t * 2) % 2 == 0
-    c.set(8, 12, accent)
-    for radius in (4, 8):
-        for y in range(2, 13):
+    c.set(8, 13, accent)
+    for radius in (3, 6, 9):
+        for y in range(0, 13):
             for x in range(16):
-                if abs(math.hypot(x - 8, 13 - y) - radius) <= 0.5:
-                    c.set(x, y, _dim(accent, 0.6))
+                if abs(math.hypot(x - 8, 13 - y) - radius) <= 0.45:
+                    c.set(x, y, _dim(accent, 0.55))
     if blink:
-        c.line(2, 13, 13, 2, accent)
+        c.line(2, 14, 13, 3, accent)
 
 
 def status_overlay(state: str, timer_seconds: float = 0) -> bool:

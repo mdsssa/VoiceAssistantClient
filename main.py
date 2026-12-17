@@ -223,11 +223,16 @@ def _build_payload(messages, max_tokens, use_tools=True) -> dict:
 
 def _chat(messages, max_tokens, use_tools=True) -> dict:
     """Один запрос к LLM. Всегда возвращает message, даже если ответ странный."""
-    r = requests.post(
-        LLM_URL,
-        headers=LLM_HEADERS,
-        json=_build_payload(messages, max_tokens, use_tools),
-    )
+    try:
+        r = requests.post(
+            LLM_URL,
+            headers=LLM_HEADERS,
+            json=_build_payload(messages, max_tokens, use_tools),
+            timeout=float(os.environ.get("LLM_TIMEOUT", "45")),
+        )
+    except requests.RequestException as e:
+        print(f"[llm] запрос не дошёл: {e}")
+        return {"content": "Произошла неизвестная ошибка"}
     print(f"DEBUG LLM raw response: {r.status_code} {r.text}")
     try:
         data = r.json()

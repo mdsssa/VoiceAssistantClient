@@ -87,15 +87,15 @@ def create_app() -> Flask:
     if not net_url:
         provider = os.environ.get("LLM_PROVIDER", "local").strip().lower()
         if provider == "deepseek":
-            net_url = "https://api.deepseek.com"
+            net_url = "https://api.deepseek.com/v1/models"
         elif provider == "groq":
-            net_url = "https://api.groq.com"
+            net_url = "https://api.groq.com/openai/v1/models"
     network_monitor = None
     if net_url and os.environ.get("NET_CHECK", "1").strip().lower() not in {"0", "false", "no", "off"}:
         network_monitor = NetworkMonitor(
             net_url,
             interval=float(os.environ.get("NET_CHECK_INTERVAL", "5")),
-            timeout=float(os.environ.get("NET_CHECK_TIMEOUT", "3")),
+            timeout=float(os.environ.get("NET_CHECK_TIMEOUT", "6")),
         )
         network_monitor.start(renderer.state.set_offline)
     app.config["NET_MONITOR"] = network_monitor
